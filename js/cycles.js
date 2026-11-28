@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 56;
+  const APP_VERSION = 57;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -1634,7 +1634,7 @@
   // o Cycles só obedece com SETTINGS > MIDI > SYNC > PCH IN ligado, no canal PCH IN de MIDI > CHANNELS).
   // Tocando, o Cycles enfileira o pattern novo e troca no fim do pattern atual; com PCH OUT ligado ele
   // avisa (manda o Program Change de volta) quando troca de verdade.
-  const pcLog = { sentT: -9, sentN: -1, echoT: -9 };
+  const pcLog = { sentT: -9, sentN: -1, echoT: -9, inT: -9, inN: -1, inCh: 0, inCount: 0 };
   const patName = (n) => (n >= 0 && n < 96 ? "ABCDEF"[Math.floor(n / 16)] + String((n % 16) + 1).padStart(2, "0") : "#" + n); // 0–95 = A01–F16
   function pcOutputs() {
     if (!midi || !midi.outputs) return [];
@@ -1662,9 +1662,15 @@
     const el = $("pc-status");
     if (!el) return;
     if (!midi) { el.textContent = "Conecte o MIDI pra mandar e receber a troca de pattern."; return; }
-    const outs = pcOutputs();
-    el.textContent = (outs.length ? "Saída: " + outs.map((o) => o.name || "saída MIDI").join(", ") : "Nenhuma saída MIDI: o app recebe, mas não consegue trocar o pattern do Cycles.")
-      + (pcLog.echoT > 0 ? " · o Cycles está confirmando as trocas (PCH OUT ligado)." : pcLog.sentT > 0 ? " · último pedido: " + patName(pcLog.sentN) + "." : "");
+    const outs = pcOutputs(), t = now();
+    const notes = t - lastMidiNote < 5 ? "As notas do Cycles estão chegando." : "Nenhuma nota do Cycles chegou nos últimos segundos (dê play nele).";
+    const got = pcLog.inT > 0
+      ? `Do Cycles: chegou o pattern ${patName(pcLog.inN)} (canal ${pcLog.inCh}) há ${Math.round(t - pcLog.inT)} s — ${pcLog.inCount} troca(s) recebida(s).`
+      : "Do Cycles: NENHUMA troca de pattern chegou ainda. Se você trocou o pattern no Cycles e nada apareceu aqui, ele não está mandando o aviso: "
+        + "ligue PCh Out (SETTINGS → MIDI → SYNC, 4/4), confira em MIDI → CHANNELS se o canal do PCh Out não está OFF, e em MIDI → PORTS se a saída (OUT TO) é USB.";
+    el.textContent = got + " " + notes + " "
+      + (outs.length ? "Pro Cycles: saída " + outs.map((o) => o.name || "saída MIDI").join(", ") : "Pro Cycles: nenhuma saída MIDI (o app não consegue trocar o pattern dele).")
+      + (pcLog.echoT > 0 ? " · o Cycles confirma as trocas." : pcLog.sentT > 0 ? " · último pedido: " + patName(pcLog.sentN) + "." : "");
   }
   window.CyclesMIDI = {
     sendProgram, patName,
@@ -1750,6 +1756,11 @@
     } else if (type === 0xc0) {
       const echo = d[1] === pcLog.sentN && now() - pcLog.sentT < 30; // o Cycles confirmando o pattern que o app pediu
       if (echo) pcLog.echoT = now();
+      pcLog.inT = now(); pcLog.inN = d[1]; pcLog.inCh = ch; pcLog.inCount++;
+      // aviso na tela (fora da tela cheia): o que chegou e o que o app fez com isso
+      if (!show) toast(settings.pcRecv === false ? `O Cycles mandou o pattern ${patName(d[1])}, mas "Trocar de sessão quando o Cycles trocar de pattern" está desligado no ⚙.`
+        : d[1] <= 8 ? `Cycles: pattern ${patName(d[1])} → Sessão ${d[1] + 1}` : `Cycles: pattern ${patName(d[1])} — só A01 a A09 têm sessão (A01 = Sessão 1 … A09 = Sessão 9).`);
+      renderPcStatus();
       log(`ch${ch} program change ${d[1]} (pattern ${patName(d[1])})${echo ? " — o Cycles confirmou" : ""}`);
       if (window.CyclesFM) window.CyclesFM.program(d[1]);
       if (settings.refAuto !== false) nextRef();
