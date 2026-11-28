@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 55;
+  const APP_VERSION = 56;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -61,6 +61,11 @@
       showPanel: false,
       ref: "tudo",
       refFid: "media",
+      // sessões ↔ patterns do Cycles (Program Change): mandar, receber, canal (0 = todos), esperar o pattern entrar
+      pcSend: true,
+      pcRecv: true,
+      pcCh: 0,
+      pcWait: true,
     },
     load()
   );
@@ -745,7 +750,7 @@
     };
   }
   // um dos projetos (escada ou orbital) na tela
-  const p2Canvas = () => ["canvas", "canvas3", "canvas4", "canvas5", "canvas6", "canvas7"].map((id) => $(id)).find((c) => c && !c.hidden) || null;
+  const p2Canvas = () => ["canvas", "canvas3", "canvas4", "canvas5", "canvas6", "canvas7", "canvas8", "canvas9", "canvas10"].map((id) => $(id)).find((c) => c && !c.hidden) || null;
   const p2On = () => !!p2Canvas();
   // planura do espectro numa faixa (1 = ruído puro, perto de 0 = tom): caixa/clap × acorde/nota
   function flatness(lo, hi) {
@@ -1522,7 +1527,7 @@
       const url = URL.createObjectURL(blob);
       const d = new Date();
       const p = (n) => String(n).padStart(2, "0");
-      const name = `${p2 ? ({ canvas3: "orbital", canvas4: "microcosmos", canvas5: "impossible-city", canvas6: "magnetic-ballet", canvas7: "beno-festa-la-em-cima" }[pc.id] || "escada") : "cycles"}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
+      const name = `${p2 ? ({ canvas3: "orbital", canvas4: "microcosmos", canvas5: "impossible-city", canvas6: "magnetic-ballet", canvas7: "beno-festa-la-em-cima", canvas8: "portais-do-infinito", canvas9: "tear-infinito", canvas10: "modulador" }[pc.id] || "escada") : "cycles"}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
       const a = document.createElement("a");
       a.href = url; a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
@@ -1624,7 +1629,53 @@
 
   // lista das portas no ⚙, com o estado de cada uma (e se está recebendo agora)
   let portsTick = 0;
+  // ---------- sessões ↔ patterns: Program Change de SAÍDA ----------
+  // Sessão N do app = pattern N do Cycles: A01–A09 = Program Change 0–8 (manual OS 1.13, 7.5 e 12.3:
+  // o Cycles só obedece com SETTINGS > MIDI > SYNC > PCH IN ligado, no canal PCH IN de MIDI > CHANNELS).
+  // Tocando, o Cycles enfileira o pattern novo e troca no fim do pattern atual; com PCH OUT ligado ele
+  // avisa (manda o Program Change de volta) quando troca de verdade.
+  const pcLog = { sentT: -9, sentN: -1, echoT: -9 };
+  const patName = (n) => (n >= 0 && n < 96 ? "ABCDEF"[Math.floor(n / 16)] + String((n % 16) + 1).padStart(2, "0") : "#" + n); // 0–95 = A01–F16
+  function pcOutputs() {
+    if (!midi || !midi.outputs) return [];
+    const outs = [...midi.outputs.values()].filter((o) => o.state !== "disconnected");
+    const cyc = outs.filter((o) => /cycles|elektron/i.test(o.name || ""));
+    return cyc.length ? cyc : outs; // o Cycles, se estiver na lista; senão todas as saídas
+  }
+  function sendProgram(n) {
+    if (settings.pcSend === false || !Number.isInteger(n) || n < 0 || n > 95) return 0;
+    const outs = pcOutputs();
+    if (!outs.length) { log(`program change ${n} não saiu: nenhuma saída MIDI (toque em Conectar MIDI)`); return 0; }
+    const chs = settings.pcCh >= 1 && settings.pcCh <= 16 ? [settings.pcCh] : Array.from({ length: 16 }, (_, i) => i + 1);
+    let ok = 0;
+    for (const o of outs) {
+      try { for (const c of chs) o.send([0xc0 | (c - 1), n]); ok++; } catch (err) { log(`saída "${o.name}" falhou: ${err.message || err}`); }
+    }
+    if (ok) {
+      pcLog.sentT = now(); pcLog.sentN = n;
+      log(`→ program change ${n} (pattern ${patName(n)}) ${chs.length > 1 ? "em todos os canais" : "no canal " + chs[0]} → ${outs.map((o) => o.name || "saída").join(", ")}`);
+    }
+    renderPcStatus();
+    return ok;
+  }
+  function renderPcStatus() {
+    const el = $("pc-status");
+    if (!el) return;
+    if (!midi) { el.textContent = "Conecte o MIDI pra mandar e receber a troca de pattern."; return; }
+    const outs = pcOutputs();
+    el.textContent = (outs.length ? "Saída: " + outs.map((o) => o.name || "saída MIDI").join(", ") : "Nenhuma saída MIDI: o app recebe, mas não consegue trocar o pattern do Cycles.")
+      + (pcLog.echoT > 0 ? " · o Cycles está confirmando as trocas (PCH OUT ligado)." : pcLog.sentT > 0 ? " · último pedido: " + patName(pcLog.sentN) + "." : "");
+  }
+  window.CyclesMIDI = {
+    sendProgram, patName,
+    outputs: () => pcOutputs().map((o) => o.name || "saída MIDI"),
+    playing: () => !!(clock.running && now() - clock.tickT < 1), // o clock do Cycles está chegando agora
+    echoSeen: () => pcLog.echoT > 0,                             // ele já confirmou alguma troca (PCH OUT ligado)
+    opts: () => ({ send: settings.pcSend !== false, recv: settings.pcRecv !== false, ch: settings.pcCh || 0, wait: settings.pcWait !== false }),
+  };
+
   function renderPorts() {
+    renderPcStatus();
     const box = $("midi-ports");
     if (!box) return;
     if (!midi) { box.innerHTML = `<p class="muted">Toque em <b>Conectar MIDI</b>.</p>`; return; }
@@ -1697,10 +1748,14 @@
       if (fm) fm.cc(tr, num, val);
       log(`ch${ch} CC ${num} = ${val}${fmKey ? " → " + (fm.FX_CC[num] ? "FX " : "T" + (tr + 1) + " ") + fmKey : param ? " → T" + (tr + 1) + " " + labelOf(param) : ""}`);
     } else if (type === 0xc0) {
-      log(`ch${ch} program change ${d[1]} (pattern)`);
+      const echo = d[1] === pcLog.sentN && now() - pcLog.sentT < 30; // o Cycles confirmando o pattern que o app pediu
+      if (echo) pcLog.echoT = now();
+      log(`ch${ch} program change ${d[1]} (pattern ${patName(d[1])})${echo ? " — o Cycles confirmou" : ""}`);
       if (window.CyclesFM) window.CyclesFM.program(d[1]);
       if (settings.refAuto !== false) nextRef();
       nextAct(); // pattern novo = ato novo
+      // a sessão do app segue o pattern do Cycles (A01–A09 = Sessões 1–9)
+      if (settings.pcRecv !== false) window.dispatchEvent(new CustomEvent("cycles:program", { detail: { program: d[1], ch, echo } }));
     }
   }
 
@@ -2018,6 +2073,15 @@
     $("sel-ref").addEventListener("change", (e) => chooseRefSet(e.target.value));
     $("sel-fid").value = settings.refFid;
     $("sel-fid").addEventListener("change", (e) => { settings.refFid = e.target.value; save(); });
+    $("chk-pc-send").checked = settings.pcSend !== false;
+    $("chk-pc-send").addEventListener("change", (e) => { settings.pcSend = e.target.checked; save(); });
+    $("chk-pc-recv").checked = settings.pcRecv !== false;
+    $("chk-pc-recv").addEventListener("change", (e) => { settings.pcRecv = e.target.checked; save(); });
+    $("chk-pc-wait").checked = settings.pcWait !== false;
+    $("chk-pc-wait").addEventListener("change", (e) => { settings.pcWait = e.target.checked; save(); });
+    $("sel-pc-ch").value = String(settings.pcCh || 0);
+    $("sel-pc-ch").addEventListener("change", (e) => { settings.pcCh = +e.target.value || 0; save(); });
+    renderPcStatus();
     $("chk-ref-auto").checked = settings.refAuto !== false;
     $("chk-ref-auto").addEventListener("change", (e) => { settings.refAuto = e.target.checked; save(); });
     $("btn-new-art").addEventListener("click", () => newArtRef(false));

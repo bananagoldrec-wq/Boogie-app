@@ -1060,3 +1060,8 @@ export function createMagneticBallet(canvas) {
     destroy: () => { S.destroy(); order.length = 0; conn.length = 0; if (figs) figs.clear(); },
   };
 }
+
+// ---------- peças compartilhadas com as cenas novas (js/bauhaus-infinito.js) ----------
+// (só exporta o que já existe aqui; nada muda nas duas cenas deste arquivo)
+export { HEX, NAMES, TONE, COLOR, shade, clamp, now, easeOut, easeBack, visibleOn, FM, NEU, PR, st5, ANC, VIS, FIGS, MATS, pickC,
+  figProjector, fieldBg, createStage, makeCam, lookAt, toCam, BOXV, QX, QY, QZ, fillPoly, drawBox, drawSphere, depthOf, drawCylinder, drawCrystal, drawLine3 };

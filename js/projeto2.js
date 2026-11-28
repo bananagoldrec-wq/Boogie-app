@@ -1,6 +1,9 @@
-/* CENAS DO CYCLES VISUAL — Projeto 2 (Escada sem fim) · 3 (Bauhaus Orbital) ·
-   4 (Infinite Microcosmos) · 5 (031 Impossible City) · 6 (032 Magnetic Ballet) ·
-   7 (BENO — Festa Lá em Cima).
+/* CENAS DO CYCLES VISUAL — 9 SESSÕES, cada uma = um pattern do Cycles (A01–A09):
+   Sessão 1 Escada sem fim · 2 Bauhaus Orbital · 3 Infinite Microcosmos · 4 031 Impossible City ·
+   5 032 Magnetic Ballet · 6 BENO — Festa Lá em Cima · 7 033 Portais do Infinito · 8 034 Tear Infinito ·
+   9 035 Modulador. (Por dentro, as cenas guardam os números antigos 2–10: os ajustes salvos continuam.)
+   Trocar de sessão manda Program Change pro Cycles (troca o pattern); o Cycles trocar de pattern
+   (PCH OUT) troca a sessão. Tocando, a cena nova espera o pattern entrar de verdade.
    Todas usam os MESMOS sons (MIDI de cada trilha, Áudio, Música ou Demo): o motor
    (js/cycles.js) reconhece kick, baixo, hi-hat, caixa e chord e avisa aqui pelo evento
    "cycles:hit" com a força já entre 0 e 1.
@@ -11,6 +14,7 @@ import { createBauhausOrbital } from './bauhaus-orbital-024.js';
 import { createInfiniteMicrocosmos } from './infinite-microcosmos-030.js';
 import { createImpossibleCity, createMagneticBallet } from './bauhaus-scenes.js';
 import { createBenoRhythmic } from './beno-rhythmic.js';
+import { createPortalTunnel, createInfiniteLoom, createLightModulator } from './bauhaus-infinito.js';
 
 // cada cena: o canvas dela, como criar, e (se tiver) os controles de velocidade e perspectiva
 const SCENES = {
@@ -26,8 +30,17 @@ const SCENES = {
   7: { canvas: 'canvas7', make: createBenoRhythmic, name: 'BENO — Festa Lá em Cima',
     speed: [0, 2, 0.05, 1], speedLabel: 'Intensidade', speedFn: 'setIntensity', speedFmt: (v) => Math.round(v * 100) + '%',
     persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×', text: true },
+  8: { canvas: 'canvas8', make: createPortalTunnel, name: '033 · Portais do Infinito',
+    speed: [0.2, 3, 0.1, 1], persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×' },
+  9: { canvas: 'canvas9', make: createInfiniteLoom, name: '034 · Tear Infinito',
+    speed: [0.2, 3, 0.1, 1], persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×' },
+  10: { canvas: 'canvas10', make: createLightModulator, name: '035 · Modulador',
+    speed: [0.2, 3, 0.1, 1], persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×' },
 };
-const FIRST = 2, LAST = 7;
+const FIRST = 2, LAST = 10;
+// cena interna (2–10) ↔ sessão (1–9) ↔ pattern do Cycles (A01–A09 = Program Change 0–8)
+const sessionOf = (n) => n - 1, programOf = (n) => n - 2, sceneOfProgram = (pg) => pg + 2;
+const patLabel = (n) => 'A' + String(sessionOf(n)).padStart(2, '0');
 let proj = 0, current = null;
 const scene = () => current;
 
@@ -118,7 +131,7 @@ function applyControls(n) {
   const cfg = SCENES[n];
   document.body.classList.toggle('has-ctl', !!cfg.speed);
   if (!cfg.speed || !current) return;
-  if (ctlName) ctlName.textContent = cfg.name;
+  if (ctlName) ctlName.textContent = `Sessão ${sessionOf(n)} · ${patLabel(n)} · ${cfg.name}`;
   if (ctlSpeedLbl) ctlSpeedLbl.textContent = cfg.speedLabel || 'Velocidade';
   refreshText();
   const set = (el, out, range, what, fn, fmt) => {
@@ -178,13 +191,45 @@ function setProject(n, save = true) {
   if (save) try { localStorage.setItem('cv-proj', String(proj)); } catch { /* sem armazenamento: tudo bem */ }
 }
 
-tabs.forEach((b) => b.addEventListener('click', () => setProject(+b.dataset.p)));
+// ---------- sessões ↔ patterns do Cycles ----------
+// Pedido do usuário (aba ou tecla P): manda o Program Change e troca a cena. Com o Cycles tocando e
+// confirmando as trocas (PCH OUT), a cena espera: o Cycles só troca no fim do pattern atual, e a cena
+// entra junto com a música (a aba pisca até lá). Sem confirmação em 8 compassos, troca mesmo assim.
+const MIDI = () => window.CyclesMIDI;
+let queued = 0, queueTimer = 0;
+const sentLog = []; // [{ pg, t }] o que o app pediu (o eco atrasado de um pedido antigo não volta a cena)
+function clearQueue() { queued = 0; clearTimeout(queueTimer); tabs.forEach((b) => b.classList.remove('queued')); }
+function goSession(n) {
+  n = SCENES[n] ? n : FIRST;
+  const M = MIDI(), o = M ? M.opts() : null;
+  if (n === proj && !queued) return;
+  const sent = M && o.send ? M.sendProgram(programOf(n)) : 0;
+  if (sent) { sentLog.push({ pg: programOf(n), t: performance.now() }); if (sentLog.length > 12) sentLog.shift(); }
+  if (n !== proj && sent && o.wait && o.recv && M.playing() && M.echoSeen()) {
+    clearQueue(); queued = n;
+    tabs.forEach((b) => b.classList.toggle('queued', +b.dataset.p === n));
+    const bar = 4 * 60000 / ((FM && FM.bpm()) || 120);
+    queueTimer = setTimeout(() => { if (queued === n) { clearQueue(); setProject(n); } }, 8 * bar);
+    return;
+  }
+  clearQueue(); setProject(n);
+}
+// o Cycles trocou de pattern (Program Change que chegou): a sessão segue (só A01–A09 têm sessão)
+window.addEventListener('cycles:program', (e) => {
+  const pg = e.detail.program, n = sceneOfProgram(pg);
+  if (!SCENES[n]) return;
+  const last = sentLog[sentLog.length - 1];
+  if (!e.detail.echo && last && last.pg !== pg && sentLog.some((x) => x.pg === pg && performance.now() - x.t < 4000)) return; // eco atrasado
+  if (queued) { clearQueue(); setProject(n); return; } // entrou o pattern pedido (ou trocaram no próprio Cycles)
+  if (n !== proj) setProject(n);
+});
+tabs.forEach((b) => b.addEventListener('click', () => goSession(+b.dataset.p)));
 document.getElementById('btn-reset2').addEventListener('click', () => { if (current) current.reset(); });
 
 document.addEventListener('keydown', (e) => {
   if (e.target.closest && e.target.closest('input,select,textarea')) return;
   const k = e.key.toLowerCase();
-  if (k === 'p') setProject(proj >= LAST ? FIRST : proj + 1); // troca de cena (funciona em tela cheia)
+  if (k === 'p') goSession((queued || proj) >= LAST ? FIRST : (queued || proj) + 1); // próxima sessão (funciona em tela cheia)
   else if (k === 'c' && current) current.reset();             // "limpar" = começar de novo
   else if (k === 't' && current && current.nextText) {         // BENO: Auto → BENO → FESTA LÁ EM CIMA
     const m = current.nextText(); try { localStorage.setItem('cv-beno-text', m); } catch { /* idem */ } refreshText();
@@ -193,8 +238,9 @@ document.addEventListener('keydown', (e) => {
 
 let saved = FIRST;
 try { saved = +localStorage.getItem('cv-proj') || FIRST; } catch { /* idem */ }
-setProject(saved, false); // a Sessão 1 saiu: quem estava nela abre no Projeto 2
+setProject(saved, false); // abrir o app não troca o pattern do Cycles (só a troca feita aqui manda)
 
 // pra testar pelo console: a cena aberta (as outras não existem enquanto estão fechadas)
 window.CyclesCena = () => current;
+window.CyclesSessao = { go: (s) => goSession(+s + 1), current: () => sessionOf(proj), queued: () => (queued ? sessionOf(queued) : 0) };
 for (const n of Object.keys(SCENES)) Object.defineProperty(window, 'CyclesProjeto' + n, { get: () => (proj === +n ? current : null), configurable: true });
