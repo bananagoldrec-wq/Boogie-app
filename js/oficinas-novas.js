@@ -182,7 +182,7 @@ export function createCathedral(canvas) {
   const MAXF = 170, MOD = 16;
   const F = Array.from({ length: MAXF }, () => ({ on: false, ck: 0, kind: 0, a: 0, r: 0, y: 0, h: 1, w: 0.5, c: 0, t0: -9, el: 0, life: 1e9, born: 0, dieT: -9, jag: 0, s1: 0 }));
   let camZ = 0, boost = 0, rayA = 0, rayV = 0, rayK = 1, rayTilt = 0, rayTiltT = 0, rayT = -9, rayDir = 1, camAmp = 0, camAmpT = 0, wob = 0, cK = 0.15;
-  let layout = 0, holdT = -9, holdLife = 1e9, ysc = 1, yscT = 1, twist = 0, twistT = 0, inv = 0, invT = 0, art = 0, artK = 1, skew = 0, starT = -9;
+  let layout = 0, holdT = -9, holdLife = 1e9, ysc = 1, yscT = 1, twist = 0, twistT = 0, inv = 0, invT = 0, art = 0, artK = 1, skew = 0, starT = -9, glowLife = 2;
   const height = new Float32Array(64);                       // altura de cada catedral (cresce com as facetas)
   const CX = [0, 0, 0], ck = (z) => Math.round(z / MOD);
   // onde fica a catedral k (e as torres dela) conforme a planta do CHORD
@@ -228,7 +228,7 @@ export function createCathedral(canvas) {
       boost = Math.min(2, boost + 0.2 + 0.3 * v);
     },
     chord(W, v, c) {
-      layout = st5(c.color); holdT = W.t; holdLife = ANC(c.decay, [0.8, 2, 6, 16, 1e9]); starT = W.t; W.counts.layouts++;
+      layout = st5(c.color); holdT = W.t; holdLife = ANC(c.decay, [0.8, 2, 6, 16, 1e9]); starT = W.t; glowLife = ANC(c.decay, [0.25, 0.7, 2, 4, 8]); W.counts.layouts++;
       yscT = [1, 1.5, 0.65, 1.2, 0.85][st5(c.shape)]; twistT = c.sweep * 1.4 * (R() < 0.5 ? -1 : 1); if (c.sweep > 0.8) invT = 1 - invT;
       art = Math.max(art, c.contour); artK = ANC(c.decay, [3, 1.8, 1.1, 0.5, 0.2]); skew = Math.max(skew, c.dist);
     },
@@ -266,7 +266,7 @@ export function createCathedral(canvas) {
       const ctx = W.S.ctx, Wd = W.S.W, Hd = W.S.H, bi = NAMES.indexOf(W.bg), fi = W.col(NAMES.indexOf(W.fg));
       ctx.fillStyle = HEX[W.bg]; ctx.fillRect(0, 0, Wd, Hd);
       // o céu prismático: cunhas de luz que partem do alto (os raios de Feininger)
-      const fl = W.t - rayT, on = fl < 0.8 ? 1 - fl / 0.8 : 0;
+      const fl = W.t - rayT, gl = W.t - starT, on = Math.max(fl < 0.8 ? 1 - fl / 0.8 : 0, gl < glowLife ? 1 - gl / glowLife : 0);   // kick e chord acendem os raios
       for (let i = 0; i < 5; i++) {
         const a = rayA * (i % 2 ? 1 : -1) * 0.5 + (i - 2) * 0.32 + rayTilt, w = 0.05 + (i % 3) * 0.03 + on * 0.04, ox = Wd * (0.5 + (i - 2) * 0.16 + rayDir * on * 0.05);
         ctx.fillStyle = TONE[fi][i % 2 ? 0 : 1]; ctx.beginPath(); ctx.moveTo(ox, -10);
@@ -281,7 +281,7 @@ export function createCathedral(canvas) {
     draw(W, it) {
       const t = W.t, vis = W.vis;
       if (it.k === 2) {   // as três estrelas, sobre a catedral da frente
-        const k = it.a, lit = t - starT < 4 ? 1 : 0; towerPos(k, 0, CX);
+        const k = it.a, lit = t - starT < glowLife ? 1 : 0; towerPos(k, 0, CX);
         const top = height[((k % 64) + 64) % 64] * ysc + 2.5;
         for (let j = 0; j < 3; j++) {
           const cx = CX[0] + (j - 1) * 1.5, cy = top + (j === 1 ? 1.2 : 0.4), r = (j === 1 ? 0.6 : 0.42) * (1 + lit * 0.25 * Math.sin(t * 6 + j));
@@ -351,10 +351,10 @@ export function createTubes(canvas) {
   function placeOf(c, out) {
     const i = c.slot;
     if (layout === 1) { const a = i * 0.9; out[0] = Math.cos(a) * 3.2; out[1] = 0; out[2] = camS + 4 + Math.sin(a) * 3.2; }
-    else if (layout === 2) { out[0] = 0; out[1] = ((i % 4) * 1.5); out[2] = i * SP * 0.5; }
-    else if (layout === 3) { out[0] = ((i % 3) - 1) * 2.6; out[1] = 0; out[2] = Math.floor(i / 3) * 3 + 2; }
-    else if (layout === 4) { out[0] = (i % 2 ? 1 : -1) * 1.4; out[1] = 0; out[2] = Math.floor(i / 2) * SP * 0.6; }
-    else { out[0] = 0; out[1] = 0; out[2] = i * SP; }
+    else if (layout === 2) { out[0] = 0; out[1] = ((i % 4) * 1.5); out[2] = -i * SP * 0.5; }
+    else if (layout === 3) { out[0] = ((i % 3) - 1) * 2.6; out[1] = 0; out[2] = -Math.floor(i / 3) * 3 + 2; }
+    else if (layout === 4) { out[0] = (i % 2 ? 1 : -1) * 1.4; out[1] = 0; out[2] = -Math.floor(i / 2) * SP * 0.6; }
+    else { out[0] = 0; out[1] = 0; out[2] = -i * SP; }   // a peça nova na frente; as prontas vão ficando lá adiante
     return out;
   }
   const spec = {
@@ -365,7 +365,7 @@ export function createTubes(canvas) {
       layout = 0; holdT = -9; holdLife = 1e9; sMul = sMulT = 1; inv = invT = 0; art = 0; artK = 1; skew = 0; rot = rotV = 0;
       Object.assign(W.counts, { segments: 0, built: 0, torn: 0, layouts: 0 });
       for (let i = 0; i < 3; i++) { const c = startPiece(W, i % TPL.length); c.n = c.nT = TPL[c.tpl].p.length - 1; c.doneT = -9; c.c = [3, 0, 1][i]; c.segT.fill(-99); }
-      startPiece(W, 3); camS = cur.slot * SP;
+      startPiece(W, 3); camS = -cur.slot * SP;
     },
     kick(W, v, c) {
       const t = W.t, sh = st5(c.shape);
@@ -406,7 +406,7 @@ export function createTubes(canvas) {
       camAmp += (camAmpT - camAmp) * ex(0.8, dt); camAmpT *= Math.exp(-dt * cK); wob *= Math.exp(-dt * 0.5);
       sMul += (sMulT - sMul) * ex(2, dt); inv += (invT - inv) * ex(1.5, dt); art *= Math.exp(-dt * artK); skew *= Math.exp(-dt * 0.15); rotV *= Math.exp(-dt * 0.5); rot += rotV * dt;
       if (holdLife < 1e8 && t - holdT > holdLife) { holdLife = 1e9; sMulT = 1; layout = 0; }
-      if (cur) camS += ((layout === 0 ? cur.slot * SP : layout === 2 ? cur.slot * SP * 0.5 : layout === 3 ? Math.floor(cur.slot / 3) * 3 : layout === 4 ? Math.floor(cur.slot / 2) * SP * 0.6 : camS) - camS) * ex(1.4, dt);
+      if (cur) camS += ((layout === 0 ? -cur.slot * SP : layout === 2 ? -cur.slot * SP * 0.5 : layout === 3 ? -Math.floor(cur.slot / 3) * 3 : layout === 4 ? -Math.floor(cur.slot / 2) * SP * 0.6 : camS) - camS) * ex(1.4, dt);
       for (const q of CN) {
         if (!q.on) continue;
         if (q !== cur && q.slot < (cur ? cur.slot : 0) - 7) { q.on = false; continue; }
@@ -423,7 +423,7 @@ export function createTubes(canvas) {
       const ctx = W.S.ctx, bi = NAMES.indexOf(W.bg), fi = W.col(NAMES.indexOf(W.fg));
       ctx.fillStyle = HEX[W.bg]; ctx.fillRect(0, 0, W.S.W, W.S.H);
       W.floor(0, TONE[bi][W.bg === 'black' ? 0 : 1], 0, camS);
-      W.line(0, 0.003, camS - 10, 0, 0.003, camS + 60, 0.05, TONE[fi][1]);
+      W.line(0, 0.003, camS - 4, 0, 0.003, camS + 60, 0.05, TONE[fi][1]);
     },
     items(W) { for (const q of CN) if (q.on) { placeOf(q, POS); const d = W.depth(POS[0], POS[1] + 0.6, POS[2]); if (d > 1.6) W.push(d, 1, q); } },   // (a que passa rente à câmera some)
     draw(W, it) {

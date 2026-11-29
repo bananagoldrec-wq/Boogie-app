@@ -57,7 +57,10 @@ export function createBauhausStairs(canvas) {
   function rebuildFrom(W, i, wave) {
     const base = at(i - 1); if (!base) return;
     last = base;
-    for (let j = i; j < i + 26; j++) { const s = addStep(W, style, colorFor(mat, j), stLife, stEl, wave ? W.t + (j - i) * 0.05 : -9); s.i = j; }
+    for (let j = i; j < i + 26; j++) {
+      const old = at(j), born = old ? old.born : W.t;   // o degrau refeito guarda a idade (o DECAY conta desde que ele nasceu)
+      const s = addStep(W, style, colorFor(mat, j), stLife, stEl, wave ? W.t + (j - i) * 0.05 : -9); s.i = j; s.born = born;
+    }
   }
   // a plataforma do resgate (kick na queda, ou depois de um tempo): a escada recomeça dela
   function platform(W, y, z, x, c) {
