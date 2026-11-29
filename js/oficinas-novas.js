@@ -340,7 +340,7 @@ export function createTubes(canvas) {
   ];
   const CN = Array.from({ length: MAXC }, () => ({ on: false, slot: 0, tpl: 0, n: 0, nT: 0, sc: 1, c: 3, yaw: 0, el: 0, jag: 0, doneT: -9, life: 1e9, dieT: -9, tearT: -9, back: 1, segT: new Float32Array(16), s1: 0, lean: 0 }));
   let slot = 0, cur = null, nextTpl = 0, spinA = 0, spinV = 0, spinK = 1, tilt = 0, tiltT = 0, camAmp = 0, camAmpT = 0, wob = 0, cK = 0.15, camS = 0;
-  let layout = 0, holdT = -9, holdLife = 1e9, sMul = 1, sMulT = 1, inv = 0, invT = 0, art = 0, artK = 1, skew = 0, rot = 0, rotV = 0;
+  let layout = 0, holdT = -9, holdLife = 1e9, sMul = 1, sMulT = 1, inv = 0, invT = 0, art = 0, artK = 1, skew = 0, rot = 0, rotV = 0, restT = -9, restDur = 0.7;
   const POS = [0, 0, 0];
   function startPiece(W, tpl) {
     const c = CN.find((q) => !q.on) || CN.reduce((a, b) => (a.slot < b.slot ? a : b));
@@ -361,7 +361,7 @@ export function createTubes(canvas) {
     env: ENV7, envLight: LIGHT, envDark: DARK, maxFigs: 12, pieceScale: 0.55,
     reset(W) {
       for (const c of CN) c.on = false;
-      slot = 0; cur = null; nextTpl = 0; spinA = 0; spinV = 0; spinK = 1; tilt = tiltT = 0; camAmp = camAmpT = 0; wob = 0; cK = 0.15; camS = 0;
+      restT = -9; restDur = 0.7; slot = 0; cur = null; nextTpl = 0; spinA = 0; spinV = 0; spinK = 1; tilt = tiltT = 0; camAmp = camAmpT = 0; wob = 0; cK = 0.15; camS = 0;
       layout = 0; holdT = -9; holdLife = 1e9; sMul = sMulT = 1; inv = invT = 0; art = 0; artK = 1; skew = 0; rot = rotV = 0;
       Object.assign(W.counts, { segments: 0, built: 0, torn: 0, layouts: 0 });
       for (let i = 0; i < 3; i++) { const c = startPiece(W, i % TPL.length); c.n = c.nT = TPL[c.tpl].p.length - 1; c.doneT = -9; c.c = [3, 0, 1][i]; c.segT.fill(-99); }
@@ -385,6 +385,7 @@ export function createTubes(canvas) {
     },
     chord(W, v, c) {
       layout = st5(c.color); holdT = W.t; holdLife = ANC(c.decay, [0.8, 2, 6, 16, 1e9]); W.counts.layouts++;
+      restT = W.t; restDur = ANC(c.decay, [0.15, 0.35, 0.7, 1.2, 2]);   // as tiras se esticam de novo (DECAY: estalo → devagar)
       sMulT = [1, 1.45, 0.7, 1.2, 0.85][st5(c.shape)]; rotV += c.sweep * 2 * (R() < 0.5 ? -1 : 1); if (c.sweep > 0.8) invT = 1 - invT;
       art = Math.max(art, c.contour); artK = ANC(c.decay, [3, 1.8, 1.1, 0.5, 0.2]); skew = Math.max(skew, c.dist);
     },
@@ -406,7 +407,7 @@ export function createTubes(canvas) {
       camAmp += (camAmpT - camAmp) * ex(0.8, dt); camAmpT *= Math.exp(-dt * cK); wob *= Math.exp(-dt * 0.5);
       sMul += (sMulT - sMul) * ex(2, dt); inv += (invT - inv) * ex(1.5, dt); art *= Math.exp(-dt * artK); skew *= Math.exp(-dt * 0.15); rotV *= Math.exp(-dt * 0.5); rot += rotV * dt;
       if (holdLife < 1e8 && t - holdT > holdLife) { holdLife = 1e9; sMulT = 1; layout = 0; }
-      if (cur) camS += ((layout === 0 ? -cur.slot * SP : layout === 2 ? -cur.slot * SP * 0.5 : layout === 3 ? -Math.floor(cur.slot / 3) * 3 : layout === 4 ? -Math.floor(cur.slot / 2) * SP * 0.6 : camS) - camS) * ex(1.4, dt);
+      if (cur) camS += ((layout === 0 ? -cur.slot * SP : layout === 2 ? -cur.slot * SP * 0.5 : layout === 3 ? -Math.floor(cur.slot / 3) * 3 : layout === 4 ? -Math.floor(cur.slot / 2) * SP * 0.6 : camS) - camS) * ex(3, dt);
       for (const q of CN) {
         if (!q.on) continue;
         if (q !== cur && q.slot < (cur ? cur.slot : 0) - 7) { q.on = false; continue; }
@@ -447,7 +448,7 @@ export function createTubes(canvas) {
       const done = q.n >= T.p.length - 1, torn = q.tearT > 0 && t - q.tearT < q.back;
       if (done && !torn) for (const st of T.s) {
         if (Math.max(...st) > q.n) continue;
-        const ap = q.doneT > 0 ? clamp((t - q.doneT) / 0.4, 0, 1) : 1, e = q.el > 0.05 ? elastic(ap, q.el) : easeOut(ap);
+        const s0 = Math.max(q.doneT, restT), ap = s0 > 0 ? clamp((t - s0) / (s0 === restT ? restDur : 0.4), 0, 1) : 1, e = q.el > 0.05 ? elastic(ap, q.el) : easeOut(ap);
         pt(st[0], A); pt(st[1], B); pt(st[2], C2); pt(st[3], D);
         PX[0] = A[0]; PY[0] = A[1]; PZ[0] = A[2]; PX[1] = B[0]; PY[1] = B[1]; PZ[1] = B[2];
         PX[2] = B[0] + (C2[0] - B[0]) * e; PY[2] = B[1] + (C2[1] - B[1]) * e; PZ[2] = B[2] + (C2[2] - B[2]) * e; PX[3] = A[0] + (D[0] - A[0]) * e; PY[3] = A[1] + (D[1] - A[1]) * e; PZ[3] = A[2] + (D[2] - A[2]) * e;
