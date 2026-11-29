@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 63;
+  const APP_VERSION = 64;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -1648,15 +1648,17 @@
   let portsTick = 0;
   // ---------- sessões ↔ patterns: Program Change de SAÍDA ----------
   // Sessão N do app = pattern N do Cycles: A01–A09 = Program Change 0–8 (manual OS 1.13, 7.5 e 12.3:
-  // o Cycles só obedece com SETTINGS > MIDI > SYNC > PCH IN ligado, no canal PCH IN de MIDI > CHANNELS).
+  // o Cycles só obedece com SETTINGS > MIDI > SYNC > PCH IN ligado, no canal PCH IN de MIDI > IN CHAN, e com
+  // MIDI > PORTS > INP FROM = USB ou M+U).
   // Tocando, o Cycles enfileira o pattern novo e troca no fim do pattern atual; com PCH OUT ligado ele
   // avisa (manda o Program Change de volta) quando troca de verdade.
   const pcLog = { sentT: -9, sentN: -1, echoT: -9, inT: -9, inN: -1, inCh: 0, inCount: 0 };
   const patName = (n) => (n >= 0 && n < 96 ? "ABCDEF"[Math.floor(n / 16)] + String((n % 16) + 1).padStart(2, "0") : "#" + n); // 0–95 = A01–F16
+  const isCyc = (o) => /cycles|elektron/i.test(o.name || "");
   function pcOutputs() {
     if (!midi || !midi.outputs) return [];
     const outs = [...midi.outputs.values()].filter((o) => o.state !== "disconnected");
-    const cyc = outs.filter((o) => /cycles|elektron/i.test(o.name || ""));
+    const cyc = outs.filter(isCyc);
     return cyc.length ? cyc : outs; // o Cycles, se estiver na lista; senão todas as saídas
   }
   // por que o pedido não saiu: na tela (fora da tela cheia), no Monitor MIDI e no ⚙
@@ -1692,7 +1694,10 @@
     }
     pcLog.sentT = now(); pcLog.sentN = n; pcLog.fail = "";
     log(`→ program change ${n} (pattern ${patName(n)}) ${chs.length > 1 ? "em todos os canais" : "no canal " + chs[0]} → ${outs.map((o) => o.name || "saída").join(", ")}`);
-    if (!show) toast(`${story ? "Travessia → " : "Computador → "}Cycles: pattern ${patName(n)}${clock.running && now() - clock.tickT < 1 ? " (entra quando o pattern que está tocando terminar)" : ""}`);
+    const names = outs.filter((o) => !outBusy.has(o.id)).map((o) => o.name || "saída MIDI").join(", ");
+    if (!show) toast(outs.some(isCyc)
+      ? `${story ? "Travessia" : "Computador"} → ${names}: pattern ${patName(n)}. Tocando, o número pisca na tela do Cycles até entrar.`
+      : `O Cycles não aparece nas saídas MIDI do computador: o pattern ${patName(n)} foi pra "${names}". Confira o cabo USB do Cycles.`);
     renderPcStatus();
     return ok;
   }
@@ -1705,7 +1710,7 @@
     const got = pcLog.inT > 0
       ? `Do Cycles: chegou o pattern ${patName(pcLog.inN)} (canal ${pcLog.inCh}) há ${Math.round(t - pcLog.inT)} s — ${pcLog.inCount} troca(s) recebida(s).`
       : "Do Cycles: NENHUMA troca de pattern chegou ainda. Se você trocou o pattern no Cycles e nada apareceu aqui, ele não está mandando o aviso: "
-        + "ligue PCh Out (SETTINGS → MIDI → SYNC, 4/4), confira em MIDI → CHANNELS se o canal do PCh Out não está OFF, e em MIDI → PORTS se a saída (OUT TO) é USB.";
+        + "ligue PCH OUT (SETTINGS → MIDI → SYNC, 4/4), em MIDI → OUT CHAN ponha o PCH OUT num número (não OFF), e em MIDI → PORTS confira OUT TO = USB ou M+U.";
     el.textContent = got + " " + notes + " "
       + (outs.length ? "Pro Cycles: saída " + outs.map((o) => (o.name || "saída MIDI") + (outBusy.has(o.id) ? " (OCUPADA por outro programa — o computador não consegue mandar)" : "")).join(", ")
         : "Pro Cycles: nenhuma saída MIDI (o app não consegue trocar o pattern dele).")

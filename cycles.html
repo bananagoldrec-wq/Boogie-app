@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-cycles-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-cycles-512.png" />
 
-  <link rel="stylesheet" href="css/cycles.css?v=63" />
+  <link rel="stylesheet" href="css/cycles.css?v=64" />
 </head>
 <body>
   <header class="bar">
@@ -224,8 +224,13 @@
           <ol>
             <li><i>SETTINGS → MIDI → SYNC</i>: <b>PCH IN</b> = ON (o Cycles obedece ao app) e <b>PCH OUT</b> = ON (o app segue o Cycles
               e sabe a hora exata em que o pattern entrou). <b>CLK OUT</b> = ON (compassos e play/stop).</li>
-            <li><i>SETTINGS → MIDI → CHANNELS</i>: o canal <b>PCH IN</b> (AUTO usa o canal AUTO). Com "Todos os canais" aqui, qualquer um serve.</li>
-            <li><i>SETTINGS → MIDI → PORTS</i>: entrada e saída pela <b>USB</b>.</li>
+            <li><i>SETTINGS → MIDI → IN CHAN</i>: <b>PCH IN</b> num número, por exemplo <b>10</b>. Em AUTO ele usa o canal do
+              AUTO IN, e se esse estiver em OFF o Cycles não escuta a troca. (O app manda em todos os canais, então qualquer número serve.)</li>
+            <li><i>SETTINGS → MIDI → OUT CHAN</i>: <b>PCH OUT</b> num número, por exemplo <b>10</b> (em OFF ele não avisa o app).</li>
+            <li><i>SETTINGS → MIDI → PORTS</i>: <b>INP FROM</b> = USB ou M+U (em MID ou OFF ele não ouve o computador pelo cabo USB)
+              e <b>OUT TO</b> = USB ou M+U.</li>
+            <li>Teste: com o Cycles tocando, clique numa aba. Se ele recebeu, o número do pattern novo <b>pisca na tela do Cycles</b>
+              até entrar, no fim do pattern atual. Se nada piscar, ele não está recebendo: confira os itens acima.</li>
             <li>Tocando, o Cycles troca de pattern no fim do pattern atual: a aba pisca até ele entrar, e a cena troca junto.
               Se o PCH OUT estiver desligado, a cena troca na hora.</li>
           </ol>
@@ -292,12 +297,12 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="js/cycles-analise.js?v=63"></script>
-  <script src="js/p2-ouvido.js?v=63"></script>
-  <script src="js/fm-engine.js?v=63"></script>
-  <script src="js/fm-figures.js?v=63"></script>
-  <script src="js/cycles.js?v=63"></script>
-  <script src="js/fm-panel.js?v=63"></script>
-  <script type="module" src="js/projeto2.js?v=63"></script>
+  <script src="js/cycles-analise.js?v=64"></script>
+  <script src="js/p2-ouvido.js?v=64"></script>
+  <script src="js/fm-engine.js?v=64"></script>
+  <script src="js/fm-figures.js?v=64"></script>
+  <script src="js/cycles.js?v=64"></script>
+  <script src="js/fm-panel.js?v=64"></script>
+  <script type="module" src="js/projeto2.js?v=64"></script>
 </body>
 </html>
