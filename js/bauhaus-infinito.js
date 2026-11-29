@@ -1303,3 +1303,6 @@ export function createLightModulator(canvas) {
     destroy: () => { S.destroy(); ord.length = 0; pcs.clear(); if (figs) figs.clear(); },
   };
 }
+
+// ---------- peças compartilhadas com as experiências 9–16 (js/bauhaus-kit.js) ----------
+export { makePieces, boxM, rotM, quad, rollCam, polyline, PL, QQ, shardVel, pickEnv, elastic };

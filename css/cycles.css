@@ -238,20 +238,21 @@ input[type=range].wide{accent-color:var(--lit)}
 .tap-play{font-family:var(--cond);text-transform:uppercase;letter-spacing:.05em}
 
 /* abas de projeto: Sessão 1 · Projeto 2 */
-.seg.tabs{display:inline-flex}
+.seg.tabs{display:inline-flex;flex-wrap:wrap;order:5;flex-basis:100%}
 body.proj-2 #live,body.proj-2 #gl{display:none!important}
 body:not(.proj-2) .only-p2,body.proj-2 .only-p1{display:none!important}
 /* sessões 1–9: o número em destaque; a aba pedida pisca até o Cycles trocar o pattern de verdade */
 .seg.tabs button b{font-weight:800;margin-right:2px}
 .seg.tabs button{white-space:nowrap}
-@media (min-width:641px) and (max-width:1240px){.seg.tabs{flex-wrap:wrap}.seg.tabs button{font-size:13px;padding:6px 8px;letter-spacing:.02em}}
+.seg.tabs button{font-size:13px;padding:6px 9px;letter-spacing:.02em}
+@media (min-width:641px) and (max-width:1240px){.seg.tabs button{font-size:12px;padding:5px 7px}}
 .seg.tabs button.queued{animation:pcq .5s steps(1) infinite}
 @keyframes pcq{0%{background:var(--lit);color:#fff}50%{background:var(--panel-2);color:inherit}}
 /* celular: 3 abas por linha (3 linhas de 3 sessões) */
-@media (max-width:640px){.seg.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.seg.tabs button{padding-left:2px;padding-right:2px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}}
+@media (max-width:640px){.seg.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.seg.tabs button{padding:6px 2px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}}
 /* Projeto 3 (Bauhaus Orbital): papel claro — o aviso inicial em tinta escura */
 /* só o Projeto 2 (escada) usa o chord; as outras cenas têm fundo claro: aviso inicial em tinta escura */
-body[data-scene]:not([data-scene="2"]):not([data-scene="7"]):not([data-scene="8"]):not([data-scene="9"]):not([data-scene="10"]) #p2-lights span[data-k="chord"]{display:none}
+body[data-scene="3"] #p2-lights span[data-k="chord"],body[data-scene="4"] #p2-lights span[data-k="chord"],body[data-scene="5"] #p2-lights span[data-k="chord"],body[data-scene="6"] #p2-lights span[data-k="chord"]{display:none}
 body:not([data-scene="7"]) .only-s7{display:none!important}
 body:not([data-scene="8"]):not([data-scene="9"]) .only-pt{display:none!important}
 #scn-morph button{font-size:12px;padding:5px 9px}

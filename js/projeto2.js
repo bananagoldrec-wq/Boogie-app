@@ -1,7 +1,9 @@
-/* CENAS DO CYCLES VISUAL — 9 SESSÕES, cada uma = um pattern do Cycles (A01–A09):
-   Sessão 1 Escada sem fim · 2 Bauhaus Orbital · 3 Infinite Microcosmos · 4 031 Impossible City ·
-   5 032 Magnetic Ballet · 6 BENO — Festa Lá em Cima · 7 033 Portais do Infinito · 8 034 Tear Infinito ·
-   9 035 Modulador. (Por dentro, as cenas guardam os números antigos 2–10: os ajustes salvos continuam.)
+/* CENAS DO CYCLES VISUAL — 16 SESSÕES, cada uma = um pattern do banco A do Cycles (A01–A16):
+   1 Escada sem fim · 2 Bauhaus Orbital · 3 Infinite Microcosmos · 4 031 Impossible City ·
+   5 032 Magnetic Ballet · 6 BENO — Festa Lá em Cima · 7 Portais ↔ Tear (um mundo só) · 8 Modulador ·
+   9 Ballet Triádico · 10 Ponto e Linha · 11 Homenagem ao Quadrado · 12 Xadrez · 13 Blocos ·
+   14 Círculo Cromático · 15 Jogo de Luzes · 16 Constelações.
+   (Por dentro, as cenas guardam números próprios — ORDER diz qual é cada sessão; os ajustes salvos continuam.)
    Trocar de sessão manda Program Change pro Cycles (troca o pattern); o Cycles trocar de pattern
    (PCH OUT) troca a sessão. Tocando, a cena nova espera o pattern entrar de verdade.
    Todas usam os MESMOS sons (MIDI de cada trilha, Áudio, Música ou Demo): o motor
@@ -16,6 +18,7 @@ import { createImpossibleCity, createMagneticBallet } from './bauhaus-scenes.js'
 import { createBenoRhythmic } from './beno-rhythmic.js';
 import { createLightModulator } from './bauhaus-infinito.js';
 import { createPortalLoom } from './portais-tear.js';
+import { createTriadicBallet, createPointLine, createAlbersSquare, createBauhausChess, createBuildingBlocks, createColorCircle, createLightPlay, createConstellations } from './bauhaus-oficinas.js';
 
 // cada cena: o canvas dela, como criar, e (se tiver) os controles de velocidade e perspectiva
 const SCENES = {
@@ -31,18 +34,28 @@ const SCENES = {
   7: { canvas: 'canvas7', make: createBenoRhythmic, name: 'BENO — Festa Lá em Cima',
     speed: [0, 2, 0.05, 1], speedLabel: 'Intensidade', speedFn: 'setIntensity', speedFmt: (v) => Math.round(v * 100) + '%',
     persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×', text: true },
-  // Sessões 7 e 8: UM mundo só (Portais ↔ Tear), que atravessa de um pro outro com a música.
-  // A aba 7 abre nos portais, a 8 no tear; trocar entre elas atravessa sem recomeçar (mesmo "grupo").
-  8: { canvas: 'canvas8', make: () => makePT(0), group: 'pt', side: 0, name: '033 · Portais do Infinito ↔ Tear',
+  // Sessão 7: UM mundo só (Portais ↔ Tear, os dois mundos no canvas8 e canvas9), que atravessa de um
+  // pro outro com a música — tudo dentro do pattern A07.
+  8: { canvas: 'canvas8', make: () => makePT(0), group: 'pt', side: 0, name: 'Portais do Infinito ↔ Tear',
     speed: [0.2, 3, 0.1, 1], persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×' },
-  9: { canvas: 'canvas9', make: () => makePT(1), group: 'pt', side: 1, name: '034 · Tear Infinito ↔ Portais',
+  10: { canvas: 'canvas10', make: createLightModulator, name: 'Modulador',
     speed: [0.2, 3, 0.1, 1], persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×' },
-  10: { canvas: 'canvas10', make: createLightModulator, name: '035 · Modulador',
-    speed: [0.2, 3, 0.1, 1], persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×' },
+  // Sessões 9–16: as oficinas (js/bauhaus-oficinas.js)
+  11: { canvas: 'canvas11', make: createTriadicBallet, name: 'Ballet Triádico (Schlemmer)', ...STD() },
+  12: { canvas: 'canvas12', make: createPointLine, name: 'Ponto e Linha (Kandinsky)', ...STD() },
+  13: { canvas: 'canvas13', make: createAlbersSquare, name: 'Homenagem ao Quadrado (Albers)', ...STD() },
+  14: { canvas: 'canvas14', make: createBauhausChess, name: 'Xadrez (Hartwig)', ...STD() },
+  15: { canvas: 'canvas15', make: createBuildingBlocks, name: 'Blocos (Alma Buscher)', ...STD() },
+  16: { canvas: 'canvas16', make: createColorCircle, name: 'Círculo Cromático (Itten)', ...STD() },
+  17: { canvas: 'canvas17', make: createLightPlay, name: 'Jogo de Luzes (Hirschfeld-Mack)', ...STD() },
+  18: { canvas: 'canvas18', make: createConstellations, name: 'Constelações (Albers)', ...STD() },
 };
-const FIRST = 2, LAST = 10;
-// cena interna (2–10) ↔ sessão (1–9) ↔ pattern do Cycles (A01–A09 = Program Change 0–8)
-const sessionOf = (n) => n - 1, programOf = (n) => n - 2, sceneOfProgram = (pg) => pg + 2;
+function STD() { return { speed: [0.2, 3, 0.1, 1], persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×' }; }
+// sessão (1–16) = posição em ORDER = pattern do Cycles (A01–A16 = Program Change 0–15)
+const ORDER = [2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+const FIRST = ORDER[0];
+const sessionOf = (n) => ORDER.indexOf(n) + 1, programOf = (n) => ORDER.indexOf(n), sceneOfProgram = (pg) => ORDER[pg];
+const nextOf = (n) => ORDER[(ORDER.indexOf(n) + 1) % ORDER.length];
 const patLabel = (n) => 'A' + String(sessionOf(n)).padStart(2, '0');
 let proj = 0, current = null;
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -50,8 +63,7 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem arm
 function makePT(start) {
   return createPortalLoom(document.getElementById('canvas8'), document.getElementById('canvas9'), {
     start, mode: lsGet('cv-morph-mode', 'auto'), hold: +lsGet('cv-morph-hold', 8),
-    onSide: (sd) => markActive(sd ? 9 : 8), // a história atravessou: a aba acesa acompanha
-    onDepart: (sd) => storySend(sd ? 9 : 8), // começou a atravessar: o computador troca o pattern do Cycles
+    onSide: (sd) => { if (FM) FM.setScene(sd ? 9 : 8); }, // o perfil do painel FM segue o mundo que domina a tela
   });
 }
 const scene = () => current;
@@ -217,14 +229,6 @@ function setProject(n, save = true) {
 const MIDI = () => window.CyclesMIDI;
 let queued = 0, queueTimer = 0;
 const sentLog = []; // [{ pg, t }] o que o app pediu (o eco atrasado de um pedido antigo não volta a cena)
-// a história (Portais ↔ Tear) pede o pattern do mundo pra onde está indo — sem repetir o que a aba acabou de pedir
-function storySend(n) {
-  const M = MIDI();
-  if (!M || !M.opts().send) return;
-  const pg = programOf(n), last = sentLog[sentLog.length - 1];
-  if (last && last.pg === pg && performance.now() - last.t < 3000) return;
-  if (M.sendProgram(pg)) { sentLog.push({ pg, t: performance.now() }); if (sentLog.length > 12) sentLog.shift(); }
-}
 function clearQueue() { queued = 0; clearTimeout(queueTimer); tabs.forEach((b) => b.classList.remove('queued')); }
 function goSession(n) {
   n = SCENES[n] ? n : FIRST;
@@ -278,7 +282,7 @@ document.getElementById('btn-reset2').addEventListener('click', () => { if (curr
 document.addEventListener('keydown', (e) => {
   if (e.target.closest && e.target.closest('input,select,textarea')) return;
   const k = e.key.toLowerCase();
-  if (k === 'p') goSession((queued || proj) >= LAST ? FIRST : (queued || proj) + 1); // próxima sessão (funciona em tela cheia)
+  if (k === 'p') goSession(nextOf(queued || proj)); // próxima sessão (funciona em tela cheia)
   else if (k === 'c' && current) current.reset();             // "limpar" = começar de novo
   else if (k === 't' && current && current.nextText) {         // BENO: Auto → BENO → FESTA LÁ EM CIMA
     const m = current.nextText(); try { localStorage.setItem('cv-beno-text', m); } catch { /* idem */ } refreshText();
@@ -289,9 +293,10 @@ document.addEventListener('keydown', (e) => {
 
 let saved = FIRST;
 try { saved = +localStorage.getItem('cv-proj') || FIRST; } catch { /* idem */ }
+if (saved === 9) saved = 8; // o Tear agora mora dentro da sessão 7 (Portais ↔ Tear)
 setProject(saved, false); // abrir o app não troca o pattern do Cycles (só a troca feita aqui manda)
 
 // pra testar pelo console: a cena aberta (as outras não existem enquanto estão fechadas)
 window.CyclesCena = () => current;
-window.CyclesSessao = { go: (s) => goSession(+s + 1), current: () => sessionOf(proj), queued: () => (queued ? sessionOf(queued) : 0) };
+window.CyclesSessao = { go: (s) => goSession(ORDER[+s - 1]), current: () => sessionOf(proj), queued: () => (queued ? sessionOf(queued) : 0), order: ORDER };
 for (const n of Object.keys(SCENES)) Object.defineProperty(window, 'CyclesProjeto' + n, { get: () => (proj === +n ? current : null), configurable: true });

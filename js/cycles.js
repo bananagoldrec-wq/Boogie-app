@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 59;
+  const APP_VERSION = 60;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -750,7 +750,7 @@
     };
   }
   // um dos projetos (escada ou orbital) na tela
-  const p2Canvas = () => ["canvas", "canvas3", "canvas4", "canvas5", "canvas6", "canvas7", "canvas8", "canvas9", "canvas10"].map((id) => $(id)).find((c) => c && !c.hidden) || null;
+  const p2Canvas = () => ["canvas", "canvas3", "canvas4", "canvas5", "canvas6", "canvas7", "canvas8", "canvas9", "canvas10", "canvas11", "canvas12", "canvas13", "canvas14", "canvas15", "canvas16", "canvas17", "canvas18"].map((id) => $(id)).find((c) => c && !c.hidden) || null;
   const p2On = () => !!p2Canvas();
   // planura do espectro numa faixa (1 = ruído puro, perto de 0 = tom): caixa/clap × acorde/nota
   function flatness(lo, hi) {
@@ -1529,7 +1529,7 @@
       const url = URL.createObjectURL(blob);
       const d = new Date();
       const p = (n) => String(n).padStart(2, "0");
-      const name = `${snap ? "portais-tear" : p2 ? ({ canvas3: "orbital", canvas4: "microcosmos", canvas5: "impossible-city", canvas6: "magnetic-ballet", canvas7: "beno-festa-la-em-cima", canvas8: "portais-do-infinito", canvas9: "tear-infinito", canvas10: "modulador" }[pc.id] || "escada") : "cycles"}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
+      const name = `${snap ? "portais-tear" : p2 ? ({ canvas3: "orbital", canvas4: "microcosmos", canvas5: "impossible-city", canvas6: "magnetic-ballet", canvas7: "beno-festa-la-em-cima", canvas8: "portais-do-infinito", canvas9: "tear-infinito", canvas10: "modulador", canvas11: "ballet-triadico", canvas12: "ponto-e-linha", canvas13: "homenagem-ao-quadrado", canvas14: "xadrez", canvas15: "blocos", canvas16: "circulo-cromatico", canvas17: "jogo-de-luzes", canvas18: "constelacoes" }[pc.id] || "escada") : "cycles"}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
       const a = document.createElement("a");
       a.href = url; a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
@@ -1761,7 +1761,7 @@
       pcLog.inT = now(); pcLog.inN = d[1]; pcLog.inCh = ch; pcLog.inCount++;
       // aviso na tela (fora da tela cheia): o que chegou e o que o app fez com isso
       if (!show) toast(settings.pcRecv === false ? `O Cycles mandou o pattern ${patName(d[1])}, mas "Trocar de sessão quando o Cycles trocar de pattern" está desligado no ⚙.`
-        : d[1] <= 8 ? `Cycles: pattern ${patName(d[1])} → Sessão ${d[1] + 1}` : `Cycles: pattern ${patName(d[1])} — só A01 a A09 têm sessão (A01 = Sessão 1 … A09 = Sessão 9).`);
+        : d[1] <= 15 ? `Cycles: pattern ${patName(d[1])} → Sessão ${d[1] + 1}` : `Cycles: pattern ${patName(d[1])} — só A01 a A16 têm sessão (A01 = Sessão 1 … A16 = Sessão 16).`);
       renderPcStatus();
       log(`ch${ch} program change ${d[1]} (pattern ${patName(d[1])})${echo ? " — o Cycles confirmou" : ""}`);
       if (window.CyclesFM) window.CyclesFM.program(d[1]);
