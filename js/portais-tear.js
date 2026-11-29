@@ -12,6 +12,8 @@
      conta pelo andamento enquanto a música toca (parada, a história espera).
    - Portais / Tear: vai (atravessando) pro mundo escolhido e fica lá.
    A aba 7 abre nos portais e a 8 no tear; clicar na outra aba atravessa sem recomeçar nada.
+   Quem manda é o computador: quando uma travessia começa, o app pede o pattern do outro mundo
+   ao Cycles (A07 ↔ A08, Program Change) — opts.onDepart(lado de destino).
 
    Mesma API das outras cenas: hit, reset, destroy, state, setSpeed, setPerspective, setBpm, clock;
    e mais: setMode/getMode/nextMode ('auto' | 'portais' | 'tear'), setHold/getHold (compassos),
@@ -112,6 +114,9 @@ export function createPortalLoom(canvasA, canvasB, opts = {}) {
     const k = m > 0.0005 && m < 0.9995 ? dive(dir > 0 ? m : 1 - m) : 0;
     A.setSpeed(speed * (1 + (dir > 0 ? 2.5 * k : 0)));
     B.setSpeed(speed * (1 + (dir < 0 ? 1.5 * k : 0)));
+    // a travessia COMEÇOU: o computador manda o Cycles trocar de pattern (ele entra no fim do pattern
+    // atual, enquanto a janela abre — a música atravessa junto)
+    if (opts.onDepart) { if (prevM <= 0.0005 && m > 0.0005) opts.onDepart(1); else if (prevM >= 0.9995 && m < 0.9995) opts.onDepart(0); }
     // (compara com o quadro anterior: a cabeça do compasso do clock também move a história)
     if (prevM < 0.9995 && m >= 0.9995) { counts.crossings++; counts.toLoom++; }
     if (prevM > 0.0005 && m <= 0.0005) { counts.crossings++; counts.toPortals++; }

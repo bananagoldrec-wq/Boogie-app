@@ -51,6 +51,7 @@ function makePT(start) {
   return createPortalLoom(document.getElementById('canvas8'), document.getElementById('canvas9'), {
     start, mode: lsGet('cv-morph-mode', 'auto'), hold: +lsGet('cv-morph-hold', 8),
     onSide: (sd) => markActive(sd ? 9 : 8), // a história atravessou: a aba acesa acompanha
+    onDepart: (sd) => storySend(sd ? 9 : 8), // começou a atravessar: o computador troca o pattern do Cycles
   });
 }
 const scene = () => current;
@@ -216,6 +217,14 @@ function setProject(n, save = true) {
 const MIDI = () => window.CyclesMIDI;
 let queued = 0, queueTimer = 0;
 const sentLog = []; // [{ pg, t }] o que o app pediu (o eco atrasado de um pedido antigo não volta a cena)
+// a história (Portais ↔ Tear) pede o pattern do mundo pra onde está indo — sem repetir o que a aba acabou de pedir
+function storySend(n) {
+  const M = MIDI();
+  if (!M || !M.opts().send) return;
+  const pg = programOf(n), last = sentLog[sentLog.length - 1];
+  if (last && last.pg === pg && performance.now() - last.t < 3000) return;
+  if (M.sendProgram(pg)) { sentLog.push({ pg, t: performance.now() }); if (sentLog.length > 12) sentLog.shift(); }
+}
 function clearQueue() { queued = 0; clearTimeout(queueTimer); tabs.forEach((b) => b.classList.remove('queued')); }
 function goSession(n) {
   n = SCENES[n] ? n : FIRST;
