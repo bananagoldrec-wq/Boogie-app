@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 65;
+  const APP_VERSION = 66;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -67,13 +67,15 @@
       pcCh: 0,
       pcWait: true,
       // junções (dois mundos numa sessão): atravessar pro 2º mundo manda o Cycles pra este pattern
-      // (-1 = os dois mundos no pattern da sessão). De fábrica, o pattern antigo da sessão que se juntou.
-      pcB: { el: 14, pt: 7, mp: 9, tb: 12 },
+      // (-1 = os dois mundos no pattern da sessão). De fábrica, o pattern antigo da sessão que se juntou;
+      // a sessão 1 (Escada ↔ Luzes) fica toda no A01 (pedido do usuário, v66).
+      pcB: { el: -1, pt: 7, mp: 9, tb: 12 },
     },
     load()
   );
   settings.cc = Object.assign({ ...DEFAULT_CC }, settings.cc);
-  settings.pcB = Object.assign({ el: 14, pt: 7, mp: 9, tb: 12 }, settings.pcB);
+  settings.pcB = Object.assign({ el: -1, pt: 7, mp: 9, tb: 12 }, settings.pcB);
+  if (!settings.pcBv66) { settings.pcB.el = -1; settings.pcBv66 = true; } // a v65 levava a sessão 1 pro A15: desfeito (uma vez; depois vale o ⚙)
   if (Number.isInteger(settings.pcTear)) { settings.pcB.pt = settings.pcTear; delete settings.pcTear; } // (v63: só a sessão 7)
   if (settings.cc.machine === 64) settings.cc.machine = 70; // a seleção de máquina é o CC 70 (versões antigas usavam 64)
   // PROJETO 2 pelo MIDI: qual TRILHA faz cada coisa (índice 0–5 = T1–T6; -1 = nenhuma)
@@ -2153,9 +2155,9 @@
     // as junções: [chave, sessão, 1º mundo, 2º mundo, pattern de fábrica do 2º]
     const box = $("pc-worlds");
     if (box) {
-      const J = [["el", 1, "Escada", "Luzes", 14], ["pt", 7, "Portais", "Tear", 7], ["mp", 8, "Modulador", "Ponto e Linha", 9], ["tb", 9, "Triádico", "Blocos", 12]];
+      const J = [["el", 1, "Escada", "Luzes", -1], ["pt", 7, "Portais", "Tear", 7], ["mp", 8, "Modulador", "Ponto e Linha", 9], ["tb", 9, "Triádico", "Blocos", 12]];
       box.innerHTML = J.map(([g, n, a, b, d]) => `<label class="row">Sessão ${n} · ${b}<select class="sel" id="sel-pc-b-${g}" aria-label="Pattern do ${b} na sessão ${n}">`
-        + `<option value="-1">não troca (${a} e ${b} no ${patName(n - 1)})</option>`
+        + `<option value="-1">não troca (${a} e ${b} no ${patName(n - 1)})${d === -1 ? " (de fábrica)" : ""}</option>`
         + Array.from({ length: 32 }, (_, i) => i).filter((p) => p !== n - 1).map((p) => `<option value="${p}">${patName(p)}${p === d ? " (de fábrica)" : ""}</option>`).join("")
         + `</select></label>`).join("");
       for (const [g, , , , d] of J) {
