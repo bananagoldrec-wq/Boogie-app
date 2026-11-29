@@ -253,6 +253,10 @@ body:not(.proj-2) .only-p2,body.proj-2 .only-p1{display:none!important}
 /* só o Projeto 2 (escada) usa o chord; as outras cenas têm fundo claro: aviso inicial em tinta escura */
 body[data-scene]:not([data-scene="2"]):not([data-scene="7"]):not([data-scene="8"]):not([data-scene="9"]):not([data-scene="10"]) #p2-lights span[data-k="chord"]{display:none}
 body:not([data-scene="7"]) .only-s7{display:none!important}
+body:not([data-scene="8"]):not([data-scene="9"]) .only-pt{display:none!important}
+#scn-morph button{font-size:12px;padding:5px 9px}
+/* Portais ↔ Tear: a moldura da janela entre os mundos (anel amarelo / quadro vermelho, contorno preto) */
+.morph-ring{position:absolute;pointer-events:none;box-sizing:border-box;border-style:solid;outline:3px solid #151515;z-index:3}
 #scn-text button{font-size:12px;padding:5px 9px}
 body[data-scene]:not([data-scene="2"]) .empty{color:#151515}
 body[data-scene]:not([data-scene="2"]) .empty p{color:#3b3a36}

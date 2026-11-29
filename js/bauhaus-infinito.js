@@ -183,6 +183,7 @@ export function createPortalTunnel(canvas) {
   let roll = 0, rollT = 0, rollV = 0, rollVK = 0.8, bend = 0, bendT = 0, bendK = 0.15, orb = 0, orbT = 0, sway = 0;
   let wave = 0, waveK = 0.5, gapK = 1.1, nestLife = 1e9, dolly = 0, dollyK = 2.2, rollE = 5, posS = 0, envI = 0, envSwap = false, envT = -9, envLife = 1e9;
   let counts, figs, lastBuilt = null, fixK = 1.6, lfoHue = 0, lfoMag = 0, lfoArt = 0; // LFO: cor, magnetismo, articulação
+  const focus = { x: 0, y: 0, r: 0, W: 1, H: 1 };                  // o disco do fim do túnel na tela (px)
   let t0 = now();
 
   const pathX = (z) => bend * 11 * Math.sin(clamp((z - camZ) / 90, 0, 1) * 1.5);
@@ -476,7 +477,11 @@ export function createPortalTunnel(canvas) {
     ctx.fillStyle = HEX[bg]; ctx.fillRect(0, 0, S.W, S.H);
     // o disco do fim do túnel (visto através de todos os portais)
     toCam(C, pathX(camZ + 600), AY + 4, camZ + 600, QQ, 0);
-    if (QZ[0] > 1) { ctx.fillStyle = HEX[visibleOn(NAMES.indexOf(sun), bg) === NAMES.indexOf(sun) ? sun : "cream"]; ctx.beginPath(); ctx.arc(S.cx + (C.f * QX[0]) / QZ[0], S.cy - (C.f * QY[0]) / QZ[0], (C.f * 80) / QZ[0], 0, 6.2832); ctx.fill(); }
+    focus.W = S.W; focus.H = S.H;
+    if (QZ[0] > 1) {
+      focus.x = S.cx + (C.f * QX[0]) / QZ[0]; focus.y = S.cy - (C.f * QY[0]) / QZ[0]; focus.r = (C.f * 80) / QZ[0];
+      ctx.fillStyle = HEX[visibleOn(NAMES.indexOf(sun), bg) === NAMES.indexOf(sun) ? sun : "cream"]; ctx.beginPath(); ctx.arc(focus.x, focus.y, focus.r, 0, 6.2832); ctx.fill();
+    }
     quad(S, C, cxw - 300, 0, camZ - 2, cxw + 300, 0, camZ - 2, cxw + 300, 0, camZ + 700, cxw - 300, 0, camZ + 700, HEX[floor]);
     // linhas do chão: a soleira de cada portal e dois trilhos (profundidade)
     const fi = NAMES.indexOf(floor), lineCol = TONE[fi][floor === "black" ? 0 : 2];
@@ -523,6 +528,7 @@ export function createPortalTunnel(canvas) {
     setPerspective: (x) => { if (Number.isFinite(+x)) persp = clamp(+x, 0.5, 2.5); },
     setBpm: (b) => { if (b > 30 && b < 300) bpm = b; },
     destroy: () => { S.destroy(); ord.length = 0; pcs.clear(); if (figs) figs.clear(); },
+    focus: () => focus,
   };
 }
 
@@ -576,6 +582,7 @@ export function createInfiniteLoom(canvas) {
   let waveA = 0, waveK = 1, waveW = 3, waveDir = 0, bend = 0, bendT = 0, bendK = 0.15, camAmp = 0, camAmpT = 0, wrinkle = 0, roll = 0, rollT = 0;
   let envI = 0, envSwap = false, envT = -9, envLife = 1e9, gapK = 1.1, shT = -9, shDir = 1, shC = 0, shArc = 0, shZ = 0, shDur = 0.36, beatT = -9, beatA = 0;
   let posS = 0, TT = 0, counts, figs, lfoHue = 0, lfoMag = 0, lfoArt = 0, lfoGeo = 0;
+  const focus = { x: 0, y: 0, r: 0, W: 1, H: 1 };                  // o ponto de fuga do tecido na tela (px)
   let t0 = now();
 
   const row = (k) => RW[((k % MAXR) + MAXR) % MAXR];
@@ -819,6 +826,10 @@ export function createInfiniteLoom(canvas) {
     const bi = NAMES.indexOf(bg), baseCol = TONE[NAMES.indexOf(base)][base === "black" ? 1 : 2];
     // o chão lá embaixo (faixa sólida no tom do fundo) dá o horizonte
     quad(S, C, -300, -1.2, camZ - 2, 300, -1.2, camZ - 2, 300, -1.2, camZ + 600, -300, -1.2, camZ + 600, TONE[bi][bg === "black" ? 0 : 1]);
+    // ponto de fuga (onde os fios do urdume somem): dali nasce a janela pro outro mundo
+    focus.W = S.W; focus.H = S.H;
+    toCam(C, 0, 0.5, camZ + 400, QQ, 0);
+    if (QZ[0] > 1) { focus.x = S.cx + (C.f * QX[0]) / QZ[0]; focus.y = S.cy - (C.f * QY[0]) / QZ[0]; focus.r = (C.f * 30) / QZ[0]; }
     // além da última fileira: só os fios do urdume, até o infinito
     const fellZ = fellK * ROW - ROW / 2;
     for (let i = 0; i < NX; i++) {
@@ -877,6 +888,7 @@ export function createInfiniteLoom(canvas) {
     setPerspective: (x) => { if (Number.isFinite(+x)) persp = clamp(+x, 0.5, 2.5); },
     setBpm: (b) => { if (b > 30 && b < 300) bpm = b; },
     destroy: () => { S.destroy(); ord.length = 0; pcs.clear(); if (figs) figs.clear(); },
+    focus: () => focus,
   };
 }
 

@@ -14,7 +14,8 @@ import { createBauhausOrbital } from './bauhaus-orbital-024.js';
 import { createInfiniteMicrocosmos } from './infinite-microcosmos-030.js';
 import { createImpossibleCity, createMagneticBallet } from './bauhaus-scenes.js';
 import { createBenoRhythmic } from './beno-rhythmic.js';
-import { createPortalTunnel, createInfiniteLoom, createLightModulator } from './bauhaus-infinito.js';
+import { createLightModulator } from './bauhaus-infinito.js';
+import { createPortalLoom } from './portais-tear.js';
 
 // cada cena: o canvas dela, como criar, e (se tiver) os controles de velocidade e perspectiva
 const SCENES = {
@@ -30,9 +31,11 @@ const SCENES = {
   7: { canvas: 'canvas7', make: createBenoRhythmic, name: 'BENO — Festa Lá em Cima',
     speed: [0, 2, 0.05, 1], speedLabel: 'Intensidade', speedFn: 'setIntensity', speedFmt: (v) => Math.round(v * 100) + '%',
     persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×', text: true },
-  8: { canvas: 'canvas8', make: createPortalTunnel, name: '033 · Portais do Infinito',
+  // Sessões 7 e 8: UM mundo só (Portais ↔ Tear), que atravessa de um pro outro com a música.
+  // A aba 7 abre nos portais, a 8 no tear; trocar entre elas atravessa sem recomeçar (mesmo "grupo").
+  8: { canvas: 'canvas8', make: () => makePT(0), group: 'pt', side: 0, name: '033 · Portais do Infinito ↔ Tear',
     speed: [0.2, 3, 0.1, 1], persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×' },
-  9: { canvas: 'canvas9', make: createInfiniteLoom, name: '034 · Tear Infinito',
+  9: { canvas: 'canvas9', make: () => makePT(1), group: 'pt', side: 1, name: '034 · Tear Infinito ↔ Portais',
     speed: [0.2, 3, 0.1, 1], persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×' },
   10: { canvas: 'canvas10', make: createLightModulator, name: '035 · Modulador',
     speed: [0.2, 3, 0.1, 1], persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×' },
@@ -42,6 +45,14 @@ const FIRST = 2, LAST = 10;
 const sessionOf = (n) => n - 1, programOf = (n) => n - 2, sceneOfProgram = (pg) => pg + 2;
 const patLabel = (n) => 'A' + String(sessionOf(n)).padStart(2, '0');
 let proj = 0, current = null;
+const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } };
+function makePT(start) {
+  return createPortalLoom(document.getElementById('canvas8'), document.getElementById('canvas9'), {
+    start, mode: lsGet('cv-morph-mode', 'auto'), hold: +lsGet('cv-morph-hold', 8),
+    onSide: (sd) => markActive(sd ? 9 : 8), // a história atravessou: a aba acesa acompanha
+  });
+}
 const scene = () => current;
 
 // ---------- eventos dos instrumentos → hit() da cena aberta ----------
@@ -122,7 +133,7 @@ const speedFn = (n) => SCENES[n].speedFn || 'setSpeed';
 const speedFmt = (n) => SCENES[n].speedFmt || ((v) => (+v).toFixed(1) + '×');
 const ctlSpeed = document.getElementById('scn-speed'), ctlPersp = document.getElementById('scn-persp');
 const outSpeed = document.querySelector('output[for="scn-speed"]'), outPersp = document.querySelector('output[for="scn-persp"]');
-const key = (n, what) => `cv-${what}-${n}`;
+const key = (n, what) => `cv-${what}-${(SCENES[n] && SCENES[n].group) || n}`; // sessões do mesmo mundo dividem os ajustes
 function readSaved(n, what, def) {
   try { const v = localStorage.getItem(key(n, what)) ?? (n === 4 ? localStorage.getItem(`cv-p4-${what}`) : null); if (v != null && Number.isFinite(+v)) return +v; } catch { /* sem armazenamento */ }
   return def;
@@ -132,6 +143,7 @@ function applyControls(n) {
   document.body.classList.toggle('has-ctl', !!cfg.speed);
   if (!cfg.speed || !current) return;
   if (ctlName) ctlName.textContent = `Sessão ${sessionOf(n)} · ${patLabel(n)} · ${cfg.name}`;
+  refreshMorph();
   if (ctlSpeedLbl) ctlSpeedLbl.textContent = cfg.speedLabel || 'Velocidade';
   refreshText();
   const set = (el, out, range, what, fn, fmt) => {
@@ -172,6 +184,12 @@ textBtns.forEach((b) => b.addEventListener('click', () => {
 const tabs = document.querySelectorAll('#seg-proj button');
 function setProject(n, save = true) {
   n = SCENES[n] ? n : FIRST;
+  const g = SCENES[n].group;
+  if (n !== proj && g && current && SCENES[proj] && SCENES[proj].group === g) {
+    current.toward(SCENES[n].side); // mesmo mundo: atravessa pra lá, sem recomeçar
+    markActive(n, save);
+    return;
+  }
   if (n !== proj) {
     if (current) { try { current.destroy(); } catch (e) { console.error(e); } current = null; } // cancela o laço da cena anterior
     for (const k of Object.keys(SCENES)) { const c = document.getElementById(SCENES[k].canvas); if (c) c.hidden = +k !== n; }
@@ -224,6 +242,28 @@ window.addEventListener('cycles:program', (e) => {
   if (n !== proj) setProject(n);
 });
 tabs.forEach((b) => b.addEventListener('click', () => goSession(+b.dataset.p)));
+// a sessão acesa muda sem recriar a cena (Portais ↔ Tear: a história atravessou, ou a aba do mesmo mundo)
+function markActive(n, save = true) {
+  if (!SCENES[n] || n === proj) return;
+  proj = n;
+  document.body.dataset.scene = String(n);
+  if (FM) FM.setScene(n);
+  if (ctlName) ctlName.textContent = `Sessão ${sessionOf(n)} · ${patLabel(n)} · ${SCENES[n].name}`;
+  tabs.forEach((b) => { const on = +b.dataset.p === proj; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  if (save) lsSet('cv-proj', String(proj));
+}
+// ---------- Portais ↔ Tear: quem conduz a travessia (Auto pela música · Portais · Tear) e a frase ----------
+const morphBtns = document.querySelectorAll('#scn-morph button'), holdSel = document.getElementById('scn-hold');
+function refreshMorph() {
+  const md = current && current.getMode ? current.getMode() : null;
+  morphBtns.forEach((b) => { const on = b.dataset.m === md; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  if (holdSel && current && current.getHold) holdSel.value = String(current.getHold());
+}
+morphBtns.forEach((b) => b.addEventListener('click', () => {
+  if (!current || !current.setMode) return;
+  lsSet('cv-morph-mode', current.setMode(b.dataset.m)); refreshMorph();
+}));
+if (holdSel) holdSel.addEventListener('change', () => { if (current && current.setHold) { current.setHold(+holdSel.value); lsSet('cv-morph-hold', String(current.getHold())); } });
 document.getElementById('btn-reset2').addEventListener('click', () => { if (current) current.reset(); });
 
 document.addEventListener('keydown', (e) => {
@@ -233,6 +273,8 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'c' && current) current.reset();             // "limpar" = começar de novo
   else if (k === 't' && current && current.nextText) {         // BENO: Auto → BENO → FESTA LÁ EM CIMA
     const m = current.nextText(); try { localStorage.setItem('cv-beno-text', m); } catch { /* idem */ } refreshText();
+  } else if (k === 't' && current && current.nextMode) {       // Portais ↔ Tear: Auto → Portais → Tear
+    lsSet('cv-morph-mode', current.nextMode()); refreshMorph();
   }
 });
 

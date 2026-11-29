@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-cycles-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-cycles-512.png" />
 
-  <link rel="stylesheet" href="css/cycles.css?v=57" />
+  <link rel="stylesheet" href="css/cycles.css?v=58" />
 </head>
 <body>
   <header class="bar">
@@ -28,8 +28,8 @@
       <button data-p="5" type="button" role="tab" title="Sessão 4 = pattern A04 do Cycles. 031 — IMPOSSIBLE CITY: cidade Bauhaus sem fim — kick constrói e desconstrói, baixo acelera a câmera, hi-hat solta peças, caixa muda a cor do ambiente (tecla P troca)"><b>4</b> Cidade</button>
       <button data-p="6" type="button" role="tab" title="Sessão 5 = pattern A05 do Cycles. 032 — MAGNETIC BALLET: esculturas que se atraem e se separam — kick atrai, baixo acelera a rotação, hi-hat fragmenta e transforma, caixa repele e muda o fundo (tecla P troca)"><b>5</b> Ballet</button>
       <button data-p="7" type="button" role="tab" title="Sessão 6 = pattern A06 do Cycles. BENO — FESTA LÁ EM CIMA: tipografia Bauhaus em 3D com a data 5 DE DEZEMBRO, como um cartaz; BENO vira FESTA LÁ EM CIMA enquanto o acorde toca; kick expande e reconstrói, baixo gira e orbita, hi-hat solta micropartículas, caixa muda as cores e fragmenta, perc põe esculturas, chord multiplica (tecla T troca o texto; P troca de cena)"><b>6</b> BENO</button>
-      <button data-p="8" type="button" role="tab" title="Sessão 7 = pattern A07 do Cycles. 033 — PORTAIS DO INFINITO: um corredor de portais Bauhaus que nunca acaba — kick atravessa um portal e reconstrói os da frente, baixo gira o túnel e orbita, hi-hat solta micropartículas, caixa muda as cores e estilhaça um portal, chord multiplica portais dentro dos portais, perc põe figuras (tecla P troca)"><b>7</b> Portais</button>
-      <button data-p="9" type="button" role="tab" title="Sessão 8 = pattern A08 do Cycles. 034 — TEAR INFINITO: um tecido Bauhaus que se tece até o horizonte — kick tece fileiras (a lançadeira cruza), baixo ondula o pano, hi-hat solta fiapos, caixa muda as cores e rasga um pedaço, chord muda a armação de tudo, perc põe figuras (tecla P troca)"><b>8</b> Tear</button>
+      <button data-p="8" type="button" role="tab" title="Sessão 7 = pattern A07 do Cycles. PORTAIS ↔ TEAR (um mundo só com a sessão 8): você voa por um corredor de portais Bauhaus; o disco no fim do túnel vira uma janela pro tear, cresce e você atravessa — e do tear um portal quadrado te traz de volta. Auto: a música conduz (frases de compassos); botões Portais / Tear fixam (tecla T). Kick atravessa portais, baixo gira o túnel, hi-hat solta micropartículas, caixa muda as cores e estilhaça, chord multiplica, perc põe figuras"><b>7</b> Portais</button>
+      <button data-p="9" type="button" role="tab" title="Sessão 8 = pattern A08 do Cycles. TEAR ↔ PORTAIS (um mundo só com a sessão 7): um tecido Bauhaus que se tece até o horizonte; no ponto de fuga abre um portal quadrado pros portais, e do túnel uma janela redonda te traz de volta. Auto: a música conduz (frases de compassos); botões Portais / Tear fixam (tecla T). Kick tece, baixo ondula o pano, hi-hat solta fiapos, caixa muda as cores e rasga, chord muda a armação, perc põe figuras"><b>8</b> Tear</button>
       <button data-p="10" type="button" role="tab" title="Sessão 9 = pattern A09 do Cycles. 035 — MODULADOR: escultura cinética luz-espaço com sombras sólidas, repetida num campo sem fim — kick abre os braços e reconstrói, baixo acelera o giro e a órbita, hi-hat solta pontos de luz, caixa muda as cores e solta módulos, chord reorganiza as cópias, perc põe figuras (tecla P troca)"><b>9</b> Modulador</button>
     </div>
     <div class="status">
@@ -104,6 +104,14 @@
           <button data-t="beno" type="button" title="Fica em BENO">BENO</button>
           <button data-t="festa" type="button" title="Fica em FESTA LÁ EM CIMA">Festa lá em cima</button>
         </div>
+        <div class="seg only-pt" id="scn-morph" role="group" aria-label="Portais ↔ Tear: quem conduz a travessia (tecla T)">
+          <button data-m="auto" type="button" title="A música conduz: uma frase nos portais, meia frase atravessando pro tear, uma frase no tear, meia frase voltando (conta os compassos do MIDI Clock; parada, a história espera)">Auto</button>
+          <button data-m="portais" type="button" title="Atravessa pros portais e fica lá">Portais</button>
+          <button data-m="tear" type="button" title="Atravessa pro tear e fica lá">Tear</button>
+        </div>
+        <label class="only-pt">Frase <select id="scn-hold" class="sel" aria-label="Compassos em cada mundo antes de atravessar">
+          <option value="4">4 compassos</option><option value="8">8 compassos</option><option value="16">16 compassos</option><option value="32">32 compassos</option>
+        </select></label>
       </div>
       <div class="seg only-p1" id="seg-mode" role="radiogroup" aria-label="Modo">
         <button data-v="vivo" type="button">Ao vivo</button>
@@ -264,12 +272,12 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="js/cycles-analise.js?v=57"></script>
-  <script src="js/p2-ouvido.js?v=57"></script>
-  <script src="js/fm-engine.js?v=57"></script>
-  <script src="js/fm-figures.js?v=57"></script>
-  <script src="js/cycles.js?v=57"></script>
-  <script src="js/fm-panel.js?v=57"></script>
-  <script type="module" src="js/projeto2.js?v=57"></script>
+  <script src="js/cycles-analise.js?v=58"></script>
+  <script src="js/p2-ouvido.js?v=58"></script>
+  <script src="js/fm-engine.js?v=58"></script>
+  <script src="js/fm-figures.js?v=58"></script>
+  <script src="js/cycles.js?v=58"></script>
+  <script src="js/fm-panel.js?v=58"></script>
+  <script type="module" src="js/projeto2.js?v=58"></script>
 </body>
 </html>

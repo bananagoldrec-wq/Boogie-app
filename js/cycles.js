@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 57;
+  const APP_VERSION = 58;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -1514,7 +1514,9 @@
   // (na resolução real da tela, a mesma da imagem que está aparecendo; no Projeto 2 salva a escada)
   function saveImage() {
     const pc = p2Canvas(), p2 = !!pc;
-    const src = pc || live;
+    const cena = p2 && window.CyclesCena ? window.CyclesCena() : null;
+    const snap = cena && cena.snapshot ? cena.snapshot() : null; // Portais ↔ Tear no meio da travessia: os dois mundos
+    const src = snap || pc || live;
     if (!src.width || !src.height) return toast("Nada pra salvar ainda.");
     const out = document.createElement("canvas");
     out.width = src.width; out.height = src.height;
@@ -1527,7 +1529,7 @@
       const url = URL.createObjectURL(blob);
       const d = new Date();
       const p = (n) => String(n).padStart(2, "0");
-      const name = `${p2 ? ({ canvas3: "orbital", canvas4: "microcosmos", canvas5: "impossible-city", canvas6: "magnetic-ballet", canvas7: "beno-festa-la-em-cima", canvas8: "portais-do-infinito", canvas9: "tear-infinito", canvas10: "modulador" }[pc.id] || "escada") : "cycles"}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
+      const name = `${snap ? "portais-tear" : p2 ? ({ canvas3: "orbital", canvas4: "microcosmos", canvas5: "impossible-city", canvas6: "magnetic-ballet", canvas7: "beno-festa-la-em-cima", canvas8: "portais-do-infinito", canvas9: "tear-infinito", canvas10: "modulador" }[pc.id] || "escada") : "cycles"}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
       const a = document.createElement("a");
       a.href = url; a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
