@@ -11,9 +11,9 @@
      compassos no tear, meia frase voltando… Com MIDI Clock conta os compassos do Cycles; sem clock,
      conta pelo andamento enquanto a música toca (parada, a história espera).
    - Portais / Tear: vai (atravessando) pro mundo escolhido e fica lá.
-   A aba 7 abre nos portais e a 8 no tear; clicar na outra aba atravessa sem recomeçar nada.
-   Quem manda é o computador: quando uma travessia começa, o app pede o pattern do outro mundo
-   ao Cycles (A07 ↔ A08, Program Change) — opts.onDepart(lado de destino).
+   Tudo na sessão 7. Quem manda é o computador: quando uma travessia começa (ou volta no meio do
+   caminho), o app pede ao Cycles o pattern do mundo pra onde está indo (A07 ↔ o do Tear, escolhido
+   no ⚙; Program Change) — opts.onDepart(lado de destino).
 
    Mesma API das outras cenas: hit, reset, destroy, state, setSpeed, setPerspective, setBpm, clock;
    e mais: setMode/getMode/nextMode ('auto' | 'portais' | 'tear'), setHold/getHold (compassos),
@@ -38,7 +38,7 @@ export function createPortalLoom(canvasA, canvasB, opts = {}) {
   let H = clamp(Math.round(opts.hold || 8), 2, 32), T = Math.max(2, H / 2), L = 2 * H + 2 * T;
   let m = opts.start ? 1 : 0, dir = 1, side = m >= 0.5 ? 1 : 0;
   let pos = side ? H + T : 0;            // onde a história está no ciclo (em compassos)
-  let speed = 1, lastHitT = -9, lastClockT = -9, last = now(), raf = 0, alive = true, shown = '', prevM = m;
+  let speed = 1, lastHitT = -9, lastClockT = -9, last = now(), raf = 0, alive = true, shown = '', prevM = m, going = side;
   const counts = { crossings: 0, toLoom: 0, toPortals: 0 };
   const win = { round: true, x: 0, y: 0, r: 0, bw: 0, color: '' };   // a janela de agora (px da tela)
 
@@ -114,9 +114,11 @@ export function createPortalLoom(canvasA, canvasB, opts = {}) {
     const k = m > 0.0005 && m < 0.9995 ? dive(dir > 0 ? m : 1 - m) : 0;
     A.setSpeed(speed * (1 + (dir > 0 ? 2.5 * k : 0)));
     B.setSpeed(speed * (1 + (dir < 0 ? 1.5 * k : 0)));
-    // a travessia COMEÇOU: o computador manda o Cycles trocar de pattern (ele entra no fim do pattern
-    // atual, enquanto a janela abre — a música atravessa junto)
-    if (opts.onDepart) { if (prevM <= 0.0005 && m > 0.0005) opts.onDepart(1); else if (prevM >= 0.9995 && m < 0.9995) opts.onDepart(0); }
+    // pra onde a história está indo mudou (começou a travessia, ou voltou no meio do caminho): o computador
+    // manda o Cycles trocar de pattern (ele entra no fim do pattern atual, enquanto a janela abre — a música
+    // atravessa junto). No meio da travessia vale o sentido do movimento, não o arredondamento do compasso.
+    const dest = m <= 0.0005 ? 0 : m >= 0.9995 ? 1 : dir > 0 ? 1 : 0;
+    if (dest !== going) { going = dest; if (opts.onDepart) opts.onDepart(dest); }
     // (compara com o quadro anterior: a cabeça do compasso do clock também move a história)
     if (prevM < 0.9995 && m >= 0.9995) { counts.crossings++; counts.toLoom++; }
     if (prevM > 0.0005 && m <= 0.0005) { counts.crossings++; counts.toPortals++; }

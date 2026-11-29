@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 62;
+  const APP_VERSION = 63;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -66,6 +66,7 @@
       pcRecv: true,
       pcCh: 0,
       pcWait: true,
+      pcTear: 7, // sessão 7: atravessar pro Tear manda o Cycles pra este pattern (7 = A08; -1 = fica tudo no A07)
     },
     load()
   );
@@ -1659,21 +1660,22 @@
     return cyc.length ? cyc : outs; // o Cycles, se estiver na lista; senão todas as saídas
   }
   // por que o pedido não saiu: na tela (fora da tela cheia), no Monitor MIDI e no ⚙
-  function pcFail(n, why) {
+  function pcFail(n, why, story) {
+    const again = why === pcLog.fail && now() - pcLog.failT < 20; // a travessia repete: não insistir no mesmo aviso
     pcLog.failT = now(); pcLog.fail = why;
     log(`program change ${n} (pattern ${patName(n)}) NÃO saiu: ${why}`);
-    if (!show) toast(`A sessão trocou, mas o Cycles não: ${why}`);
+    if (!show && !(story && again)) toast(`${story ? "A história atravessou" : "A sessão trocou"}, mas o Cycles não: ${why}`);
     renderPcStatus();
   }
-  function sendProgram(n) {
+  function sendProgram(n, story) {
     if (!Number.isInteger(n) || n < 0 || n > 95) return 0;
     if (settings.pcSend === false) { // desligado de propósito: avisa uma vez só
-      if (!pcLog.offWarned) { pcLog.offWarned = true; pcFail(n, "“Trocar o pattern do Cycles quando eu trocar de sessão” está desligado no ⚙."); }
+      if (!pcLog.offWarned) { pcLog.offWarned = true; pcFail(n, "“Trocar o pattern do Cycles quando eu trocar de sessão” está desligado no ⚙.", story); }
       return 0;
     }
-    if (!midi) { pcFail(n, "o MIDI não está conectado. Toque em Conectar MIDI."); return 0; }
+    if (!midi) { pcFail(n, "o MIDI não está conectado. Toque em Conectar MIDI.", story); return 0; }
     const outs = pcOutputs();
-    if (!outs.length) { pcFail(n, "o computador não acha nenhuma saída MIDI. Confira o cabo USB do Cycles."); return 0; }
+    if (!outs.length) { pcFail(n, "o computador não acha nenhuma saída MIDI. Confira o cabo USB do Cycles.", story); return 0; }
     const chs = settings.pcCh >= 1 && settings.pcCh <= 16 ? [settings.pcCh] : Array.from({ length: 16 }, (_, i) => i + 1);
     let ok = 0, bad = "";
     for (const o of outs) {
@@ -1685,12 +1687,12 @@
       try { for (const c of chs) o.send([0xc0 | (c - 1), n]); ok++; } catch (err) { bad = o.name || "saída MIDI"; log(`saída "${o.name}" falhou: ${err.message || err}`); }
     }
     if (!ok) {
-      pcFail(n, `a saída "${bad}" não abriu${isWindows ? " — outro programa (o Ableton?) está com ela; feche-o ou desligue o Cycles nele" : ""}.`);
+      pcFail(n, `a saída "${bad}" não abriu${isWindows ? " — outro programa (o Ableton?) está com ela; feche-o ou desligue o Cycles nele" : ""}.`, story);
       return 0;
     }
     pcLog.sentT = now(); pcLog.sentN = n; pcLog.fail = "";
     log(`→ program change ${n} (pattern ${patName(n)}) ${chs.length > 1 ? "em todos os canais" : "no canal " + chs[0]} → ${outs.map((o) => o.name || "saída").join(", ")}`);
-    if (!show) toast(`Computador → Cycles: pattern ${patName(n)}${clock.running && now() - clock.tickT < 1 ? " (entra quando o pattern que está tocando terminar)" : ""}`);
+    if (!show) toast(`${story ? "Travessia → " : "Computador → "}Cycles: pattern ${patName(n)}${clock.running && now() - clock.tickT < 1 ? " (entra quando o pattern que está tocando terminar)" : ""}`);
     renderPcStatus();
     return ok;
   }
@@ -1718,7 +1720,8 @@
     outputs: () => pcOutputs().map((o) => o.name || "saída MIDI"),
     playing: () => !!(clock.running && now() - clock.tickT < 1), // o clock do Cycles está chegando agora
     echoSeen: () => pcLog.echoT > 0,                             // ele já confirmou alguma troca (PCH OUT ligado)
-    opts: () => ({ send: settings.pcSend !== false, recv: settings.pcRecv !== false, ch: settings.pcCh || 0, wait: settings.pcWait !== false }),
+    opts: () => ({ send: settings.pcSend !== false, recv: settings.pcRecv !== false, ch: settings.pcCh || 0, wait: settings.pcWait !== false,
+      tear: Number.isInteger(settings.pcTear) ? settings.pcTear : 7 }),
   };
 
   function renderPorts() {
@@ -2134,6 +2137,10 @@
     $("chk-pc-wait").addEventListener("change", (e) => { settings.pcWait = e.target.checked; save(); });
     $("sel-pc-ch").value = String(settings.pcCh || 0);
     $("sel-pc-ch").addEventListener("change", (e) => { settings.pcCh = +e.target.value || 0; save(); });
+    $("sel-pc-tear").innerHTML = '<option value="-1">não troca (Portais e Tear no A07)</option>'
+      + Array.from({ length: 31 }, (_, i) => i + 1).filter((n) => n !== 6).map((n) => `<option value="${n}">${patName(n)}${n === 7 ? " (recomendado)" : ""}</option>`).join("");
+    $("sel-pc-tear").value = String(Number.isInteger(settings.pcTear) ? settings.pcTear : 7);
+    $("sel-pc-tear").addEventListener("change", (e) => { settings.pcTear = Number.isInteger(+e.target.value) ? +e.target.value : 7; save(); });
     renderPcStatus();
     $("chk-ref-auto").checked = settings.refAuto !== false;
     $("chk-ref-auto").addEventListener("change", (e) => { settings.refAuto = e.target.checked; save(); });

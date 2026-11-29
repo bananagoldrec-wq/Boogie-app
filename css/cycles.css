@@ -129,6 +129,7 @@ body.show.idle,body.show.idle *{cursor:none}
 .stage-hint.fade{opacity:0}
 
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
+.row>.sel{min-width:0;max-width:62%;flex:0 1 auto;text-overflow:ellipsis} /* no celular o select encolhe em vez de empurrar o painel pro lado */
 .ref-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;max-height:280px;overflow-y:auto;margin:6px 0 10px}
 .ref-grid button{padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;background:var(--panel-2);cursor:pointer;aspect-ratio:1}
 .ref-grid button.on{border-color:var(--accent)}

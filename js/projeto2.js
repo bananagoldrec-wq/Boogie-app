@@ -61,11 +61,30 @@ let proj = 0, current = null;
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } };
 function makePT(start) {
+  heading = start;
   return createPortalLoom(document.getElementById('canvas8'), document.getElementById('canvas9'), {
     start, mode: lsGet('cv-morph-mode', 'auto'), hold: +lsGet('cv-morph-hold', 8),
     onSide: (sd) => { if (FM) FM.setScene(sd ? 9 : 8); }, // o perfil do painel FM segue o mundo que domina a tela
+    onDepart: (sd) => storySend(sd), // começou a atravessar: o computador troca o pattern do Cycles (A07 ↔ o do Tear, no ⚙)
   });
 }
+// Sessão 7: a travessia leva a música junto. Indo pro Tear, o Cycles vai pro pattern do Tear (⚙, A08 de
+// fábrica); voltando pros Portais, pro A07. Sem repetir o que a aba acabou de pedir.
+let heading = 0; // pra onde a história da sessão 7 está indo (0 Portais, 1 Tear)
+function storySend(sd) {
+  heading = sd;
+  const M = MIDI();
+  if (!M) return;
+  const o = M.opts();
+  if (!(o.tear >= 0)) return; // "não troca": Portais e Tear no A07
+  const pg = sd ? o.tear : programOf(8), last = sentLog[sentLog.length - 1];
+  if (last && last.pg === pg && performance.now() - last.t < 3000) return;
+  if (M.sendProgram(pg, true)) {
+    sentLog.push({ pg, t: performance.now() }); if (sentLog.length > 12) sentLog.shift();
+  }
+}
+// o pattern que chegou é o do Tear, com a sessão 7 no Tear: é a música da travessia, não a sessão 8
+const tearPattern = (pg) => SCENES[proj] && SCENES[proj].group === 'pt' && heading === 1 && MIDI() && MIDI().opts().tear === pg;
 const scene = () => current;
 
 // ---------- eventos dos instrumentos → hit() da cena aberta ----------
@@ -248,7 +267,8 @@ function goSession(n) {
   const M = MIDI(), o = M ? M.opts() : null;
   if (n === proj && !queued) return;
   const sent = askCycles(n);
-  if (n !== proj && sent && o.wait && o.recv && M.playing() && M.echoSeen()) {
+  const already = tearPattern(programOf(n)); // o Cycles já está nesse pattern (o Tear pediu): não há troca pra esperar
+  if (n !== proj && sent && !already && o.wait && o.recv && M.playing() && M.echoSeen()) {
     clearQueue(); queued = n;
     tabs.forEach((b) => b.classList.toggle('queued', +b.dataset.p === n));
     const bar = 4 * 60000 / ((FM && FM.bpm()) || 120);
@@ -267,6 +287,7 @@ window.addEventListener('cycles:program', (e) => {
   if (!SCENES[n]) return;
   const last = sentLog[sentLog.length - 1];
   if (!e.detail.echo && last && last.pg !== pg && sentLog.some((x) => x.pg === pg && performance.now() - x.t < 4000)) return; // eco atrasado
+  if (!queued && tearPattern(pg)) return; // a música do Tear entrou: a história continua na sessão 7
   if (queued) { clearQueue(); setProject(n); return; } // entrou o pattern pedido (ou trocaram no próprio Cycles)
   if (n !== proj) setProject(n);
 });
