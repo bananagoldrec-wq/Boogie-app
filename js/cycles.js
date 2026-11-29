@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 61;
+  const APP_VERSION = 62;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -1557,13 +1557,19 @@
   let learning = null;
   const monitorLines = [];
   const ports = new Map(); // id → { input, status: "ok" | "ocupada" | "desligada", last: 0, count: 0 }
+  const outBusy = new Set(); // saídas que não abriram (ocupadas por outro programa): o computador não manda por elas
   const isWindows = /Windows/i.test(navigator.userAgent);
 
-  async function connectMidi() {
+  let connecting = null; // um pedido de acesso por vez (o clique em Conectar e a troca de sessão podem chegar juntos)
+  function connectMidi() {
+    if (!connecting) connecting = connectMidiNow().finally(() => { connecting = null; });
+    return connecting;
+  }
+  async function connectMidiNow() {
     if (!navigator.requestMIDIAccess) {
       toast("Este navegador não tem MIDI. Use o Chrome ou o Edge no computador (no Safari/iPhone não existe).");
       setPill("st-midi", "Sem MIDI neste navegador", "warn");
-      return;
+      return false;
     }
     try {
       midi = await navigator.requestMIDIAccess({ sysex: false });
@@ -1571,10 +1577,11 @@
       setPill("st-midi", "MIDI bloqueado", "warn");
       toast("O navegador bloqueou o MIDI. Clique no cadeado ao lado do endereço → MIDI → Permitir, e recarregue.");
       log("acesso ao MIDI negado: " + (err.message || err));
-      return;
+      return false;
     }
     midi.onstatechange = () => refreshInputs();
     await refreshInputs(true);
+    return true;
   }
 
   async function refreshInputs(first) {
@@ -1604,6 +1611,13 @@
       }
     }
     for (const id of [...ports.keys()]) if (!inputs.some((i) => i.id === id)) ports.delete(id);
+    // as saídas também: abrir agora diz se o computador consegue mandar pro Cycles (no Windows, outro
+    // programa com a porta aberta — o Ableton — impede)
+    outBusy.clear();
+    for (const o of midi.outputs ? midi.outputs.values() : []) {
+      if (o.state === "disconnected" || !o.open) continue;
+      try { await o.open(); } catch (err) { outBusy.add(o.id); log(`saída "${o.name}" não abriu: ${err.name || ""} ${err.message || err}`); }
+    }
     renderPorts();
     const open = [...ports.values()].filter((p) => p.status === "ok");
     const busy = [...ports.values()].filter((p) => p.status === "ocupada");
@@ -1644,19 +1658,39 @@
     const cyc = outs.filter((o) => /cycles|elektron/i.test(o.name || ""));
     return cyc.length ? cyc : outs; // o Cycles, se estiver na lista; senão todas as saídas
   }
+  // por que o pedido não saiu: na tela (fora da tela cheia), no Monitor MIDI e no ⚙
+  function pcFail(n, why) {
+    pcLog.failT = now(); pcLog.fail = why;
+    log(`program change ${n} (pattern ${patName(n)}) NÃO saiu: ${why}`);
+    if (!show) toast(`A sessão trocou, mas o Cycles não: ${why}`);
+    renderPcStatus();
+  }
   function sendProgram(n) {
-    if (settings.pcSend === false || !Number.isInteger(n) || n < 0 || n > 95) return 0;
+    if (!Number.isInteger(n) || n < 0 || n > 95) return 0;
+    if (settings.pcSend === false) { // desligado de propósito: avisa uma vez só
+      if (!pcLog.offWarned) { pcLog.offWarned = true; pcFail(n, "“Trocar o pattern do Cycles quando eu trocar de sessão” está desligado no ⚙."); }
+      return 0;
+    }
+    if (!midi) { pcFail(n, "o MIDI não está conectado. Toque em Conectar MIDI."); return 0; }
     const outs = pcOutputs();
-    if (!outs.length) { log(`program change ${n} não saiu: nenhuma saída MIDI (toque em Conectar MIDI)`); return 0; }
+    if (!outs.length) { pcFail(n, "o computador não acha nenhuma saída MIDI. Confira o cabo USB do Cycles."); return 0; }
     const chs = settings.pcCh >= 1 && settings.pcCh <= 16 ? [settings.pcCh] : Array.from({ length: 16 }, (_, i) => i + 1);
-    let ok = 0;
+    let ok = 0, bad = "";
     for (const o of outs) {
-      try { for (const c of chs) o.send([0xc0 | (c - 1), n]); ok++; } catch (err) { log(`saída "${o.name}" falhou: ${err.message || err}`); }
+      if (outBusy.has(o.id)) { // tenta abrir de novo (o outro programa pode ter soltado) — vale pro próximo pedido
+        bad = o.name || "saída MIDI";
+        if (o.open) o.open().then(() => { outBusy.delete(o.id); renderPcStatus(); }).catch(() => {});
+        continue;
+      }
+      try { for (const c of chs) o.send([0xc0 | (c - 1), n]); ok++; } catch (err) { bad = o.name || "saída MIDI"; log(`saída "${o.name}" falhou: ${err.message || err}`); }
     }
-    if (ok) {
-      pcLog.sentT = now(); pcLog.sentN = n;
-      log(`→ program change ${n} (pattern ${patName(n)}) ${chs.length > 1 ? "em todos os canais" : "no canal " + chs[0]} → ${outs.map((o) => o.name || "saída").join(", ")}`);
+    if (!ok) {
+      pcFail(n, `a saída "${bad}" não abriu${isWindows ? " — outro programa (o Ableton?) está com ela; feche-o ou desligue o Cycles nele" : ""}.`);
+      return 0;
     }
+    pcLog.sentT = now(); pcLog.sentN = n; pcLog.fail = "";
+    log(`→ program change ${n} (pattern ${patName(n)}) ${chs.length > 1 ? "em todos os canais" : "no canal " + chs[0]} → ${outs.map((o) => o.name || "saída").join(", ")}`);
+    if (!show) toast(`Computador → Cycles: pattern ${patName(n)}${clock.running && now() - clock.tickT < 1 ? " (entra quando o pattern que está tocando terminar)" : ""}`);
     renderPcStatus();
     return ok;
   }
@@ -1671,11 +1705,16 @@
       : "Do Cycles: NENHUMA troca de pattern chegou ainda. Se você trocou o pattern no Cycles e nada apareceu aqui, ele não está mandando o aviso: "
         + "ligue PCh Out (SETTINGS → MIDI → SYNC, 4/4), confira em MIDI → CHANNELS se o canal do PCh Out não está OFF, e em MIDI → PORTS se a saída (OUT TO) é USB.";
     el.textContent = got + " " + notes + " "
-      + (outs.length ? "Pro Cycles: saída " + outs.map((o) => o.name || "saída MIDI").join(", ") : "Pro Cycles: nenhuma saída MIDI (o app não consegue trocar o pattern dele).")
+      + (outs.length ? "Pro Cycles: saída " + outs.map((o) => (o.name || "saída MIDI") + (outBusy.has(o.id) ? " (OCUPADA por outro programa — o computador não consegue mandar)" : "")).join(", ")
+        : "Pro Cycles: nenhuma saída MIDI (o app não consegue trocar o pattern dele).")
+      + (pcLog.fail ? " · o último pedido não saiu: " + pcLog.fail : "")
       + (pcLog.echoT > 0 ? " · o Cycles confirma as trocas." : pcLog.sentT > 0 ? " · último pedido: " + patName(pcLog.sentN) + "." : "");
   }
   window.CyclesMIDI = {
     sendProgram, patName,
+    connected: () => !!midi,
+    connect: connectMidi,                                        // pede o acesso (a troca de sessão conecta sozinha)
+    note: (msg) => { if (!show) toast(msg); },
     outputs: () => pcOutputs().map((o) => o.name || "saída MIDI"),
     playing: () => !!(clock.running && now() - clock.tickT < 1), // o clock do Cycles está chegando agora
     echoSeen: () => pcLog.echoT > 0,                             // ele já confirmou alguma troca (PCH OUT ligado)
@@ -1760,7 +1799,8 @@
       if (echo) pcLog.echoT = now();
       pcLog.inT = now(); pcLog.inN = d[1]; pcLog.inCh = ch; pcLog.inCount++;
       // aviso na tela (fora da tela cheia): o que chegou e o que o app fez com isso
-      if (!show) toast(settings.pcRecv === false ? `O Cycles mandou o pattern ${patName(d[1])}, mas "Trocar de sessão quando o Cycles trocar de pattern" está desligado no ⚙.`
+      if (!show) toast(echo ? `✓ O Cycles entrou no pattern ${patName(d[1])}${d[1] <= 15 ? " (Sessão " + (d[1] + 1) + ")" : ""}`
+        : settings.pcRecv === false ? `O Cycles mandou o pattern ${patName(d[1])}, mas "Trocar de sessão quando o Cycles trocar de pattern" está desligado no ⚙.`
         : d[1] <= 15 ? `Cycles: pattern ${patName(d[1])} → Sessão ${d[1] + 1}` : `Cycles: pattern ${patName(d[1])} — só A01 a A16 têm sessão (A01 = Sessão 1 … A16 = Sessão 16).`);
       renderPcStatus();
       log(`ch${ch} program change ${d[1]} (pattern ${patName(d[1])})${echo ? " — o Cycles confirmou" : ""}`);

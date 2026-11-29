@@ -230,17 +230,33 @@ const MIDI = () => window.CyclesMIDI;
 let queued = 0, queueTimer = 0;
 const sentLog = []; // [{ pg, t }] o que o app pediu (o eco atrasado de um pedido antigo não volta a cena)
 function clearQueue() { queued = 0; clearTimeout(queueTimer); tabs.forEach((b) => b.classList.remove('queued')); }
+// pede ao Cycles o pattern da sessão. Sem o MIDI conectado ainda, conecta (o clique na aba vale como
+// permissão) e pede assim que abrir — trocar de sessão no computador sempre tenta trocar a música.
+function askCycles(n) {
+  const M = MIDI();
+  if (!M) return 0;
+  const pg = programOf(n);
+  const done = (sent) => { if (sent) { sentLog.push({ pg, t: performance.now() }); if (sentLog.length > 12) sentLog.shift(); } return sent; };
+  if (M.opts().send && !M.connected()) {
+    M.connect().then((ok) => { if (ok && (proj === n || queued === n)) done(M.sendProgram(pg)); });
+    return 0;
+  }
+  return done(M.sendProgram(pg));
+}
 function goSession(n) {
   n = SCENES[n] ? n : FIRST;
   const M = MIDI(), o = M ? M.opts() : null;
   if (n === proj && !queued) return;
-  const sent = M && o.send ? M.sendProgram(programOf(n)) : 0;
-  if (sent) { sentLog.push({ pg: programOf(n), t: performance.now() }); if (sentLog.length > 12) sentLog.shift(); }
+  const sent = askCycles(n);
   if (n !== proj && sent && o.wait && o.recv && M.playing() && M.echoSeen()) {
     clearQueue(); queued = n;
     tabs.forEach((b) => b.classList.toggle('queued', +b.dataset.p === n));
     const bar = 4 * 60000 / ((FM && FM.bpm()) || 120);
-    queueTimer = setTimeout(() => { if (queued === n) { clearQueue(); setProject(n); } }, 8 * bar);
+    queueTimer = setTimeout(() => {
+      if (queued !== n) return;
+      clearQueue(); setProject(n);
+      M.note(`O Cycles não confirmou o pattern ${M.patName(programOf(n))} em 8 compassos — a cena trocou assim mesmo.`);
+    }, 8 * bar);
     return;
   }
   clearQueue(); setProject(n);
