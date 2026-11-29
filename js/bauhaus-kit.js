@@ -34,6 +34,7 @@ export function bauhausScene(canvas, spec) {
   const ordI = [], depA = new Float32Array(MAXIT), BM = new Float32Array(9);
   const P2 = [new Float32Array(16), new Float32Array(16), new Float32Array(16)];
   let envT = -9, envLife = 1e9, figs = null, projFig = null, S = null;
+  const FO = { x: 0, y: 0, r: 24, W: 1, H: 1 }, FP = [0, 0, 0];
   const wipe = makeWipe();
 
   const PRA = Array.from({ length: 6 }, () => [0, 0, 0]), PRF = [[0, 1, 2], [5, 4, 3], [0, 1, 4, 3], [1, 2, 5, 4], [2, 0, 3, 5]], PRT = [1, 1, 2, 0, 1];
@@ -152,6 +153,9 @@ export function bauhausScene(canvas, spec) {
     C.f = (C.f / persp) * (1 + vis.persp * 0.4);
     if (vis.pos) { const k = vis.pos * 2; C.px += C.rx * k; C.py += C.ry * k; C.pz += C.rz * k; }
     rollCam(C, vis.rot * 0.35);
+    // o foco do mundo na tela (de onde abre a janela de uma travessia): o ponto que a cena escolhe, ou o centro
+    FO.W = S.W; FO.H = S.H; FO.x = S.W / 2; FO.y = S.H / 2; FO.r = 24;
+    if (spec.focus) { const p = spec.focus(W); if (p && W.proj(p.x, p.y, p.z, FP)) { FO.x = clamp(FP[0], 0, S.W); FO.y = clamp(FP[1], 0, S.H); FO.r = clamp((p.r || 1) * FP[2], 8, Math.min(S.W, S.H) * 0.3); } }
     const ctx = S.ctx;
     ctx.lineJoin = 'round'; ctx.lineCap = 'butt'; ctx.lineWidth = 0.8;
     const wk = wipe.track(W.env * 2 + (W.envSwap ? 1 : 0), t);   // a cor nova entra por uma forma (sem piscar a tela)
@@ -189,10 +193,84 @@ export function bauhausScene(canvas, spec) {
       env: W.env, envSwap: W.envSwap, speed: W.speed, persp, quality: +S.quality.toFixed(2) };
   };
   return {
-    hit, reset, canvas, state,
+    hit, reset, canvas, state, focus: () => FO,
     setSpeed: (x) => { if (Number.isFinite(+x)) W.speed = clamp(+x, 0.2, 3); },
     setPerspective: (x) => { if (Number.isFinite(+x)) persp = clamp(+x, 0.5, 2.5); },
     setBpm: (b) => { if (b > 30 && b < 300) W.bpm = b; },
     destroy: () => { S.destroy(); ordI.length = 0; pcs.clear(); if (figs) figs.clear(); },
   };
+}
+
+// =====================================================================================
+// O BONECO (Oskar Schlemmer, Bauhaustreppe, 1932): o corpo como volumes simples — cabeça esfera,
+// tronco e quadril em blocos, braços e pernas em tubos com as pontas arredondadas. Ele anda, se
+// agacha, ergue os braços, se debate na queda, cresce e se parte (as juntas se afastam).
+// manJoints(F, J) calcula as juntas no mundo; mannequin(W, F, J) calcula e desenha.
+// F: x, y, z (os pés) · yaw (pra onde olha; 0 = +z) · s (escala) · walk (fase do passo, 0–1) ·
+//    stride (amplitude) · armUp (0 baixo → 1 pra cima) · flail (debater) · crouch (0–1) · twist ·
+//    lean · skew · frac (as partes se afastam) · cols [tronco, cabeça, membros] (índices de cor)
+// J: as juntas, cada uma [x, y, z] (pelve, peito, pescoço, cabeça, ombros, cotovelos, mãos,
+//    quadris, joelhos, pés — E/D)
+// =====================================================================================
+const JN = ['pelv', 'chest', 'neck', 'head', 'shL', 'shR', 'elL', 'elR', 'haL', 'haR', 'hiL', 'hiR', 'knL', 'knR', 'ftL', 'ftR'];
+export const newJoints = () => Object.fromEntries(JN.map((k) => [k, [0, 0, 0]]));
+const LJ = newJoints();
+export function manJoints(F, J) {
+  const u = F.s || 1, cr = clamp(F.crouch || 0, 0, 1), ph = (F.walk || 0) * Math.PI * 2, st = F.stride ?? 0.5, fl = F.flail || 0, t = F.t || 0;
+  const py = 0.95 * u * (1 - cr * 0.28), lean = F.lean || 0, frac = (F.frac || 0) * u;
+  const set = (k, x, y, z) => { const o = LJ[k]; o[0] = x; o[1] = y; o[2] = z; };
+  set('pelv', 0, py, 0);
+  set('chest', 0, py + 0.52 * u, lean * 0.3 * u);
+  set('neck', 0, py + 0.66 * u + frac * 0.2, lean * 0.36 * u);
+  set('head', 0, py + 0.8 * u + frac * 0.5, lean * 0.42 * u);
+  // pernas: coxa e canela; a perna que vai pra frente dobra o joelho
+  for (const [s, k] of [[-1, 'L'], [1, 'R']]) {
+    const sw = Math.sin(ph) * st * (s < 0 ? 1 : -1) + (fl ? Math.sin(t * 13 + s) * fl * 0.7 : 0);
+    const bend = Math.max(0, Math.sin(ph + (s < 0 ? 0 : Math.PI))) * st * 0.9 + cr * 1.1 + fl * 0.5 * (1 + Math.sin(t * 9 + s * 2));
+    const hx = s * 0.11 * u - s * frac * 0.15, hy = py - 0.04 * u - frac * 0.1;
+    set('hi' + k, hx, hy, 0);
+    const a1 = sw - cr * 0.7, kx = hx, ky = hy - Math.cos(a1) * 0.45 * u - frac * 0.2, kz = Math.sin(a1) * 0.45 * u;
+    set('kn' + k, kx, ky, kz);
+    const a2 = a1 - bend;
+    set('ft' + k, kx, ky - Math.cos(a2) * 0.45 * u - frac * 0.2, kz + Math.sin(a2) * 0.45 * u);
+    // braços: balançam ao contrário das pernas; armUp gira pra cima e pra fora; flail debate
+    const up = clamp(F.armUp || 0, 0, 1), swA = -sw * 0.8 + (fl ? Math.sin(t * 11 + s * 3) * fl * 1.2 : 0);
+    const sx = s * (0.2 * u + frac * 0.2), sy = py + 0.48 * u + frac * 0.12, sz = lean * 0.28 * u;
+    set('sh' + k, sx, sy, sz);
+    const ang = up * 2.6, ox = Math.sin(ang) * s, oy = -Math.cos(ang);   // direção do braço no plano do corpo
+    const ex = sx + ox * 0.32 * u, ey = sy + oy * 0.32 * u, ez = sz + Math.sin(swA) * 0.3 * u * (1 - up);
+    set('el' + k, ex + s * frac * 0.15, ey, ez);
+    const ang2 = ang + 0.25;
+    set('ha' + k, ex + Math.sin(ang2) * s * 0.3 * u + s * frac * 0.3, ey - Math.cos(ang2) * 0.3 * u, ez + Math.sin(swA) * 0.22 * u * (1 - up) + 0.06 * u);
+  }
+  // pro mundo: torção do tronco (só a parte de cima), giro (yaw), entortar (skew), posição
+  const cy = Math.cos(F.yaw || 0), sy = Math.sin(F.yaw || 0), tw = F.twist || 0, ct = Math.cos(tw), stw = Math.sin(tw), sk = F.skew || 0;
+  for (const k of JN) {
+    const o = LJ[k]; let x = o[0], y = o[1], z = o[2];
+    if (tw && y > py + 0.1 * u) { const a = x * ct + z * stw, b = -x * stw + z * ct; x = a; z = b; }
+    x += sk * (y - py) * 0.35;
+    const d = J[k]; d[0] = F.x + x * cy + z * sy; d[1] = F.y + y; d[2] = F.z - x * sy + z * cy;
+  }
+  return J;
+}
+export function mannequin(W, F, J) {
+  manJoints(F, J);
+  const u = F.s || 1, cols = F.cols || [0, 4, 3], cB = W.col(cols[0]), cH = W.col(cols[1]), cL = W.col(cols[2]);
+  const ctx = W.S.ctx, lim = TONE[cL][cL === 3 ? 0 : 1], yaw = F.yaw || 0, tw = F.twist || 0;
+  const seg = (a, b, w) => W.line(a[0], a[1], a[2], b[0], b[1], b[2], w * u, lim);
+  const limb = (k) => { seg(J['hi' + k], J['kn' + k], 0.095); seg(J['kn' + k], J['ft' + k], 0.085); seg(J['sh' + k], J['el' + k], 0.075); seg(J['el' + k], J['ha' + k], 0.065); };
+  // o lado longe primeiro
+  const far = W.depth(J.shL[0], J.shL[1], J.shL[2]) > W.depth(J.shR[0], J.shR[1], J.shR[2]) ? 'L' : 'R', near = far === 'L' ? 'R' : 'L';
+  ctx.lineCap = 'round';
+  limb(far);
+  ctx.lineCap = 'butt';
+  const P = J.pelv, C = J.chest;
+  W.box(P[0], P[1], P[2], 0.15 * u, 0.09 * u, 0.1 * u, -yaw, 0, 0, cL);
+  W.box((P[0] + C[0]) / 2, (P[1] + C[1]) / 2 + 0.04 * u, (P[2] + C[2]) / 2, 0.19 * u, 0.25 * u, 0.11 * u, -yaw - tw, (F.lean || 0) * 0.4, (F.skew || 0) * 0.3, cB);
+  ctx.lineCap = 'round';
+  seg(J.neck, J.head, 0.07);
+  limb(near);
+  ctx.lineCap = 'butt';
+  W.sphere(J.head[0], J.head[1], J.head[2], 0.13 * u, cH);
+  return J;
 }

@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 64;
+  const APP_VERSION = 65;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -66,11 +66,15 @@
       pcRecv: true,
       pcCh: 0,
       pcWait: true,
-      pcTear: 7, // sessão 7: atravessar pro Tear manda o Cycles pra este pattern (7 = A08; -1 = fica tudo no A07)
+      // junções (dois mundos numa sessão): atravessar pro 2º mundo manda o Cycles pra este pattern
+      // (-1 = os dois mundos no pattern da sessão). De fábrica, o pattern antigo da sessão que se juntou.
+      pcB: { el: 14, pt: 7, mp: 9, tb: 12 },
     },
     load()
   );
   settings.cc = Object.assign({ ...DEFAULT_CC }, settings.cc);
+  settings.pcB = Object.assign({ el: 14, pt: 7, mp: 9, tb: 12 }, settings.pcB);
+  if (Number.isInteger(settings.pcTear)) { settings.pcB.pt = settings.pcTear; delete settings.pcTear; } // (v63: só a sessão 7)
   if (settings.cc.machine === 64) settings.cc.machine = 70; // a seleção de máquina é o CC 70 (versões antigas usavam 64)
   // PROJETO 2 pelo MIDI: qual TRILHA faz cada coisa (índice 0–5 = T1–T6; -1 = nenhuma)
   const P2_DEFAULT = { kick: 0, bass: 4, hat: 2, snare: 1, chord: 5 };
@@ -751,7 +755,8 @@
     };
   }
   // um dos projetos (escada ou orbital) na tela
-  const p2Canvas = () => ["canvas", "canvas3", "canvas4", "canvas5", "canvas6", "canvas7", "canvas8", "canvas9", "canvas10", "canvas11", "canvas12", "canvas13", "canvas14", "canvas15", "canvas16", "canvas17", "canvas18"].map((id) => $(id)).find((c) => c && !c.hidden) || null;
+  const P2_CANVAS = ["canvas3", "canvas4", "canvas5", "canvas6", "canvas7", "canvas8", "canvas9", "canvas10", "canvas11", "canvas12", "canvas13", "canvas15", "canvas16", "canvas17", "canvas18", "canvas19", "canvas20", "canvas21", "canvas22", "canvas23"];
+  const p2Canvas = () => P2_CANVAS.map((id) => $(id)).find((c) => c && !c.hidden) || null;
   const p2On = () => !!p2Canvas();
   // planura do espectro numa faixa (1 = ruído puro, perto de 0 = tom): caixa/clap × acorde/nota
   function flatness(lo, hi) {
@@ -1516,7 +1521,7 @@
   function saveImage() {
     const pc = p2Canvas(), p2 = !!pc;
     const cena = p2 && window.CyclesCena ? window.CyclesCena() : null;
-    const snap = cena && cena.snapshot ? cena.snapshot() : null; // Portais ↔ Tear no meio da travessia: os dois mundos
+    const snap = cena && cena.snapshot ? cena.snapshot() : null; // junção no meio da travessia: os dois mundos e a janela
     const src = snap || pc || live;
     if (!src.width || !src.height) return toast("Nada pra salvar ainda.");
     const out = document.createElement("canvas");
@@ -1530,7 +1535,7 @@
       const url = URL.createObjectURL(blob);
       const d = new Date();
       const p = (n) => String(n).padStart(2, "0");
-      const name = `${snap ? "portais-tear" : p2 ? ({ canvas3: "orbital", canvas4: "microcosmos", canvas5: "impossible-city", canvas6: "magnetic-ballet", canvas7: "beno-festa-la-em-cima", canvas8: "portais-do-infinito", canvas9: "tear-infinito", canvas10: "modulador", canvas11: "ballet-triadico", canvas12: "ponto-e-linha", canvas13: "homenagem-ao-quadrado", canvas14: "xadrez", canvas15: "blocos", canvas16: "circulo-cromatico", canvas17: "jogo-de-luzes", canvas18: "constelacoes" }[pc.id] || "escada") : "cycles"}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
+      const name = `${snap ? (cena.names || ["travessia"]).join("-") : p2 ? ({ canvas3: "orbital", canvas4: "microcosmos", canvas5: "impossible-city", canvas6: "magnetic-ballet", canvas7: "beno-festa-la-em-cima", canvas8: "portais-do-infinito", canvas9: "tear-infinito", canvas10: "modulador", canvas11: "ballet-triadico", canvas12: "ponto-e-linha", canvas13: "homenagem-ao-quadrado", canvas15: "blocos", canvas16: "circulo-cromatico", canvas17: "jogo-de-luzes", canvas18: "constelacoes", canvas19: "escada-bauhaus", canvas20: "pavilhao", canvas21: "catedral", canvas22: "tubos", canvas23: "jardim-klee" }[pc.id] || "cena") : "cycles"}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
       const a = document.createElement("a");
       a.href = url; a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
@@ -1726,7 +1731,7 @@
     playing: () => !!(clock.running && now() - clock.tickT < 1), // o clock do Cycles está chegando agora
     echoSeen: () => pcLog.echoT > 0,                             // ele já confirmou alguma troca (PCH OUT ligado)
     opts: () => ({ send: settings.pcSend !== false, recv: settings.pcRecv !== false, ch: settings.pcCh || 0, wait: settings.pcWait !== false,
-      tear: Number.isInteger(settings.pcTear) ? settings.pcTear : 7 }),
+      b: { ...settings.pcB } }),
   };
 
   function renderPorts() {
@@ -2142,10 +2147,20 @@
     $("chk-pc-wait").addEventListener("change", (e) => { settings.pcWait = e.target.checked; save(); });
     $("sel-pc-ch").value = String(settings.pcCh || 0);
     $("sel-pc-ch").addEventListener("change", (e) => { settings.pcCh = +e.target.value || 0; save(); });
-    $("sel-pc-tear").innerHTML = '<option value="-1">não troca (Portais e Tear no A07)</option>'
-      + Array.from({ length: 31 }, (_, i) => i + 1).filter((n) => n !== 6).map((n) => `<option value="${n}">${patName(n)}${n === 7 ? " (recomendado)" : ""}</option>`).join("");
-    $("sel-pc-tear").value = String(Number.isInteger(settings.pcTear) ? settings.pcTear : 7);
-    $("sel-pc-tear").addEventListener("change", (e) => { settings.pcTear = Number.isInteger(+e.target.value) ? +e.target.value : 7; save(); });
+    // as junções: [chave, sessão, 1º mundo, 2º mundo, pattern de fábrica do 2º]
+    const box = $("pc-worlds");
+    if (box) {
+      const J = [["el", 1, "Escada", "Luzes", 14], ["pt", 7, "Portais", "Tear", 7], ["mp", 8, "Modulador", "Ponto e Linha", 9], ["tb", 9, "Triádico", "Blocos", 12]];
+      box.innerHTML = J.map(([g, n, a, b, d]) => `<label class="row">Sessão ${n} · ${b}<select class="sel" id="sel-pc-b-${g}" aria-label="Pattern do ${b} na sessão ${n}">`
+        + `<option value="-1">não troca (${a} e ${b} no ${patName(n - 1)})</option>`
+        + Array.from({ length: 32 }, (_, i) => i).filter((p) => p !== n - 1).map((p) => `<option value="${p}">${patName(p)}${p === d ? " (de fábrica)" : ""}</option>`).join("")
+        + `</select></label>`).join("");
+      for (const [g, , , , d] of J) {
+        const sel = $("sel-pc-b-" + g);
+        sel.value = String(Number.isInteger(settings.pcB[g]) ? settings.pcB[g] : d);
+        sel.addEventListener("change", (e) => { const v = +e.target.value; settings.pcB[g] = Number.isInteger(v) ? v : d; save(); });
+      }
+    }
     renderPcStatus();
     $("chk-ref-auto").checked = settings.refAuto !== false;
     $("chk-ref-auto").addEventListener("change", (e) => { settings.refAuto = e.target.checked; save(); });

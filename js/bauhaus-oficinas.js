@@ -1,14 +1,15 @@
-/* AS OFICINAS — experiências Bauhaus das sessões 9 a 16 (sobre o kit js/bauhaus-kit.js).
+/* AS OFICINAS — experiências Bauhaus (sobre o kit js/bauhaus-kit.js). Algumas são o 2º mundo de uma
+   junção (Ponto e Linha na sessão 8, Blocos na 9, Jogo de Luzes na 1 — com o boneco).
    Cada uma reage às 6 máquinas do Model:Cycles com os 6 knobs (COLOR, SHAPE, SWEEP, CONTOUR,
    DISTORTION, DECAY); hi-hat, figuras da PERC, a cor do ambiente na caixa, réplicas e LFO vêm do kit.
    Só cores chapadas, sem degradê nem neon: a paleta de pigmento do estudo (vermelho tijolo, azul
    profundo, amarelo ocre, preto, creme) e, onde o autor pede, cores além das primárias — o círculo de
-   12 tons de Itten, as terras e ocres de Albers, a madeira natural do xadrez de Hartwig.
+   12 tons de Itten, as terras e ocres de Albers, a madeira natural.
 
-   09 BALLET TRIÁDICO (Oskar Schlemmer) · 10 PONTO E LINHA (Kandinsky) · 11 HOMENAGEM AO QUADRADO
-   (Josef Albers) · 12 XADREZ (Josef Hartwig) · 13 BLOCOS (Alma Buscher) · 14 CÍRCULO CROMÁTICO
-   (Johannes Itten) · 15 JOGO DE LUZES (Hirschfeld-Mack) · 16 CONSTELAÇÕES (Josef Albers). */
-import { bauhausScene, HEX, NAMES, TONE, clamp, easeOut, st5, ANC, MATS, pickC, lookAt, toCam, QQ, rollCam, elastic, WHEEL } from './bauhaus-kit.js';
+   BALLET TRIÁDICO (Oskar Schlemmer) · PONTO E LINHA (Kandinsky) · HOMENAGEM AO QUADRADO (Josef Albers) ·
+   BLOCOS (Alma Buscher) · CÍRCULO CROMÁTICO (Johannes Itten) · JOGO DE LUZES (Hirschfeld-Mack) ·
+   CONSTELAÇÕES (Josef Albers). */
+import { bauhausScene, HEX, NAMES, TONE, clamp, easeOut, st5, ANC, MATS, pickC, lookAt, toCam, QQ, rollCam, elastic, WHEEL, mannequin, manJoints, newJoints } from './bauhaus-kit.js';
 
 const R = () => Math.random();
 const TAU = Math.PI * 2;
@@ -620,179 +621,10 @@ export function createAlbersSquare(canvas) {
 }
 
 // =====================================================================================
-// 12 — XADREZ (Josef Hartwig, 1924): as peças geométricas da Bauhaus (o rei é um cubo com um
-// cubo girado em cima, o bispo é um X, o cavalo um L) num tabuleiro que vai até o horizonte.
-// KICK um lance: peças andam (deslizam ou saltam), capturam, e entra peça nova lá na frente.
-//      COLOR cores dos lados · SHAPE que peça entra (peão, torre, cavalo, bispo, dama/rei) ·
-//      SWEEP o lance (do tipo da peça, em frente, diagonal, salto em L, espiral) · CONTOUR altura
-//      e mola do salto · DISTORTION o tabuleiro ondula e as peças tombam · DECAY lance rápido →
-//      lento (e quanto a peça fica)
-// BASS a câmera gira em volta. COLOR sentido · SHAPE o tabuleiro se curva no horizonte · SWEEP
-//      trajetória · CONTOUR rígido → fluido · DISTORTION tremor · DECAY quanto dura
-// CHORD formação: COLOR espelho (cada peça ganha sua gêmea do outro lado), fileiras, diagonal,
-//      roda, roque nos cantos · SHAPE proporções · SWEEP as peças giram; no fim o tabuleiro
-//      inverte as casas · CONTOUR as partes das peças se separam · DECAY quanto dura
-// SNARE peças explodem (xeque-mate)
-// =====================================================================================
-export function createBauhausChess(canvas) {
-  const TS = 2, COLS = 8, MAXP = 44;
-  // Hartwig: madeira natural e madeira tingida (areia/ocre e preto), depois as cores da escola
-  const PAIRS = [[11, 3], [8, 3], [0, 1], [2, 3], [0, 4], [1, 2]];
-  const PC = Array.from({ length: MAXP }, () => ({ on: false, side: 0, type: 0, col: 0, row: 0, x: 0, z: 0, fx: 0, fz: 0, tx: 0, tz: 0, mvT: -9, dur: 0.4, hopA: 0, el: 0, y: 0, life: 1e9, born: 0, dieT: -9, lean: 0, leanT: 0, h: 1, hT: 1, w: 1, wT: 1, art: 0, rot: 0, rv: 0, c: [4, 3], t0: -9, cap: false, vx: 0, vy: 0, vz: 0, s1: 0 }));
-  let camZ = 0, boost = 0, camA = 0, camAV = 0, camAK = 1, camAmp = 0, camAmpT = 0, ampK = 0.15, bend = 0, bendT = 0, wob = 0, warp = 0, warpK = 0.3, swap = 0, swapT = 0, mvDur = 0.4, pair = 0, artK = 1.1;
-  const cellX = (col) => (col + 0.5) * TS, cellZ = (row) => (row + 0.5) * TS;
-  const occ = (col, row) => PC.find((p) => p.on && !p.cap && p.dieT < 0 && p.col === col && p.row === row);
-  function spawn(W, c, type, side, col, row) {
-    const p = PC.find((q) => !q.on); if (!p || occ(col, row)) return null;
-    const k = st5(c.color);
-    p.on = true; p.side = side; p.type = type; p.col = col; p.row = row; p.x = p.fx = p.tx = cellX(col); p.z = p.fz = p.tz = cellZ(row); p.mvT = -9; p.y = 0; p.hopA = 0; p.el = c.contour;
-    p.life = ANC(c.decay, [3, 8, 25, 60, 1e9]); p.born = W.t; p.dieT = -9; p.lean = p.leanT = 0; p.h = p.hT = 1 + (c.pitch || 0) * 0.3; p.w = p.wT = 1; p.art = 0; p.rot = 0; p.rv = 0;
-    p.c = k ? [pickC(R, MATS[k]), pickC(R, MATS[k])] : PAIRS[pair].slice(); p.t0 = W.t; p.cap = false; p.s1 = R() * 2 - 1;
-    W.counts.entered++;
-    return p;
-  }
-  const ahead = (a, b) => PC.filter((p) => p.on && !p.cap && p.dieT < 0 && p.z > camZ + a && p.z < camZ + b);
-  function move(W, p, dc, dr, c) {
-    const col = clamp(p.col + dc, -COLS, COLS - 1), row = p.row + dr;
-    if (col === p.col && row === p.row) return;
-    const o = occ(col, row);
-    if (o && o.side === p.side) return;
-    if (o) { o.cap = true; o.vx = (R() - 0.5) * 6; o.vy = 5 + R() * 3; o.vz = 3 + R() * 3; W.shards(o.x, 0.6, o.z, o.c[o.side], 4, st5(c.sweep), 0.8 + c.contour, Math.sign(o.x || 1), 1, 0.15); W.counts.captures++; }
-    p.fx = p.x; p.fz = p.z; p.col = col; p.row = row; p.tx = cellX(col); p.tz = cellZ(row); p.mvT = W.t; p.dur = mvDur * (p.type === 2 ? 1.2 : 1);
-    p.hopA = (p.type === 2 || p.type === 0 || st5(c.sweep) === 3 ? 0.9 : 0.15) * (1 + c.contour * 2.2); p.el = c.contour;
-    W.counts.moves++;
-  }
-  // o lance: do tipo da peça (SWEEP 0) ou o do SWEEP — em frente, diagonal, salto em L, espiral
-  let spiralI = 0;
-  function lance(p, m, out) {
-    const f = p.side ? -1 : 1, mode = m === 1 ? 1 : m === 2 ? 3 : m === 3 ? 4 : m === 4 ? 6 : [1, 2, 4, 3, 5, 5][p.type];
-    if (mode === 1) { out[0] = 0; out[1] = f; }                                                                                   // peão: uma casa
-    else if (mode === 2) { const h = R() < 0.4, k = 1 + ((R() * 3) | 0); out[0] = h ? (R() < 0.5 ? -1 : 1) * k : 0; out[1] = h ? 0 : f * k; } // torre: reto
-    else if (mode === 3) { const k = 1 + ((R() * 2) | 0); out[0] = (R() < 0.5 ? -1 : 1) * k; out[1] = f * k; }                     // bispo: diagonal
-    else if (mode === 4) { const a = R() < 0.5; out[0] = (R() < 0.5 ? -1 : 1) * (a ? 1 : 2); out[1] = f * (a ? 2 : 1); }           // cavalo: L
-    else if (mode === 6) { const d = spiralI++ % 4; out[0] = [1, 0, -1, 0][d] * 2; out[1] = [0, 1, 0, -1][d] * 2; }               // espiral
-    else { const a = (R() * 8) | 0; out[0] = [1, 1, 0, -1, -1, -1, 0, 1][a]; out[1] = [0, 1, 1, 1, 0, -1, -1, -1][a] * (p.type === 4 ? 2 : 1); } // dama / rei
-    return out;
-  }
-  const MV = [0, 0];
-  const spec = {
-    env: ENV7, envLight: LIGHT, envDark: DARK, maxFigs: 16,
-    reset(W) {
-      for (const p of PC) p.on = false;
-      camZ = 0; boost = 0; camA = 0; camAV = 0; camAK = 1; camAmp = 0; camAmpT = 0; ampK = 0.15; bend = bendT = 0; wob = 0; warp = 0; warpK = 0.3; swap = swapT = 0; mvDur = 0.4; pair = 0; artK = 1.1;
-      W.counts.moves = 0; W.counts.captures = 0; W.counts.entered = 0; W.counts.explosions = 0;
-      const n0 = { color: 0, contour: 0, decay: 0.5 };
-      for (let i = 0; i < 14; i++) spawn(W, n0, [0, 0, 0, 1, 2, 3, 4, 5][(R() * 8) | 0], i % 2, ((R() * 16) | 0) - 8, 3 + ((R() * 14) | 0));
-    },
-    kick(W, v, c) {
-      const list = ahead(1, 36), n = Math.min(list.length, 1 + Math.round(2 * v)), m = st5(c.sweep);
-      mvDur = ANC(c.decay, [0.15, 0.25, 0.4, 0.7, 1.1]);
-      for (let i = 0; i < n; i++) { const p = list.splice((R() * list.length) | 0, 1)[0]; lance(p, m, MV); move(W, p, MV[0], MV[1], c); }
-      if (c.dist > 0.05) { warp = Math.max(warp, c.dist); for (const p of ahead(0, 50)) p.leanT = (R() - 0.5) * c.dist * 1.2; }
-      if (st5(c.color)) for (const p of ahead(1, 40).slice(0, 3)) p.c = [pickC(R, MATS[st5(c.color)]), pickC(R, MATS[st5(c.color)])];
-      const sh = st5(c.shape), type = sh ? [0, 0, 1, 2, 3, 4][sh] + (sh === 4 && R() < 0.5 ? 1 : 0) : [0, 0, 0, 1, 2, 3, 4, 5][(R() * 8) | 0];
-      spawn(W, c, type, R() < 0.5 ? 0 : 1, ((R() * 16) | 0) - 8 + Math.round((c.pan || 0) * 4), Math.floor((camZ + 22 + R() * 14) / TS));
-      boost = Math.min(1.2, boost + 0.1 * v);
-    },
-    bass(W, v, c) {
-      const dir = c.color > 0.5 ? -1 : 1;
-      camAV += dir * (0.25 + 0.5 * v) * (1 - c.contour * 0.5); camAK = ANC(c.contour, [2.4, 1.6, 1, 0.6, 0.3]) * ANC(c.decay, [3, 1.8, 1, 0.55, 0.3]);
-      bendT = dir * c.shape * 0.5; camAmpT = c.sweep; wob = Math.max(wob, c.dist); ampK = ANC(c.decay, [1.2, 0.5, 0.15, 0.05, 0.01]);
-      boost = Math.min(2, boost + 0.2 + 0.3 * v);
-    },
-    chord(W, v, c) {
-      const t = W.t, f = st5(c.color), cfg = st5(c.shape), list = ahead(1, 40), cr = Math.floor((camZ + 16) / TS);
-      if (!f) { for (const p of list.slice(0, 6)) { const q = spawn(W, c, p.type, 1 - p.side, -p.col - 1, p.row); if (q) q.c = p.c.slice(); } W.counts.mirrors = (W.counts.mirrors || 0) + 1; }
-      else list.forEach((p, i) => {
-        const n = list.length; let col, row;
-        if (f === 1) { col = (i % 8) - 4; row = cr + (p.side ? 3 : -3) + Math.floor(i / 8) * (p.side ? 1 : -1); }
-        else if (f === 2) { col = -6 + i; row = cr - 6 + i; }
-        else if (f === 3) { const a = (i / n) * TAU; col = Math.round(Math.cos(a) * 5); row = cr + Math.round(Math.sin(a) * 5); }
-        else { const q = i % 4; col = (q % 2 ? 5 : -6) + (i >> 2) % 2; row = cr + (q < 2 ? -5 : 5) + ((i >> 3) % 2); }
-        if (!occ(col, row)) { p.fx = p.x; p.fz = p.z; p.col = col; p.row = row; p.tx = cellX(col); p.tz = cellZ(row); p.mvT = t; p.dur = 0.6; p.hopA = 0.3; }
-      });
-      if (cfg) list.forEach((p, i) => { p.hT = cfg === 1 ? 1.9 : cfg === 2 ? 0.55 : cfg === 3 ? 1.4 : i % 2 ? 1.8 : 0.6; p.wT = cfg === 2 ? 1.5 : cfg === 3 ? 1.4 : 1; });
-      for (const p of list) { p.rv = (p.s1 > 0 ? 1 : -1) * c.sweep * 3; p.art = Math.max(p.art, c.contour); if (c.dist > 0.05) p.leanT = (R() - 0.5) * c.dist; }
-      if (c.sweep > 0.8) swapT = 1 - swapT;
-      artK = ANC(c.decay, [3, 1.8, 1.1, 0.5, 0.2]);
-      if (c.decay < 0.2) for (const p of list) { p.hT = 1; p.wT = 1; }
-    },
-    snare(W, v, c) {
-      const t = W.t, list = ahead(3, 30), n = Math.min(list.length, 1 + Math.round(c.shape * 3)), dir = st5(c.sweep), force = 0.7 + c.contour * 1.6;
-      for (let i = 0; i < n; i++) { const p = list.splice((R() * list.length) | 0, 1)[0]; p.dieT = t; W.counts.explosions++; W.shards(p.x, 0.5 * p.h, p.z, p.c[p.side], 6 + Math.round(4 * v), dir, force, Math.sign(p.x || 1), 1, 0.16); }
-      pair = (pair + 1) % PAIRS.length;
-      if (c.dist > 0.05) { warp = Math.max(warp, c.dist); for (const p of ahead(0, 50)) p.leanT = (R() - 0.5) * c.dist * 1.4; }
-    },
-    hatFrom(W, i) { const l = ahead(2, 30); const p = l.length ? l[(R() * l.length) | 0] : null; return p ? { x: p.x, y: 1.1 * p.h, z: p.z, c: p.c[p.side] } : { x: 0, y: 0.5, z: camZ + 12 }; },
-    percAt: () => ({ x: (R() - 0.5) * 14, y: 0, z: camZ + 6 + R() * 16, dir: R() < 0.5 ? -1 : 1, vz: (R() - 0.5) * 0.5 }),
-    axis: () => ({ x: 0, y: 1 }),
-    update(W, dt, t) {
-      boost *= Math.exp(-dt * 1.4); camZ += dt * 1.0 * W.speed * (1 + boost);
-      camAV *= Math.exp(-dt * camAK); camA += camAV * dt; camA *= Math.exp(-dt * 0.08);
-      camAmp += (camAmpT - camAmp) * ex(0.8, dt); camAmpT *= Math.exp(-dt * ampK); bend += (bendT - bend) * ex(1.2, dt); bendT *= Math.exp(-dt * ampK); wob *= Math.exp(-dt * 0.5);
-      warp *= Math.exp(-dt * warpK); swap += (swapT - swap) * ex(2, dt);
-      for (const p of PC) {
-        if (!p.on) continue;
-        if (p.z < camZ - 4) { p.on = false; continue; }
-        if (p.cap) { p.vy -= 14 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += 6 * dt; if (p.y < -6) p.on = false; continue; }
-        if (p.dieT < 0 && t - p.born > p.life) p.dieT = t;
-        if (p.dieT > 0 && t - p.dieT > 0.5) { p.on = false; continue; }
-        if (p.mvT > 0) {
-          const s = clamp((t - p.mvT) / p.dur, 0, 1), e = easeOut(s);
-          p.x = p.fx + (p.tx - p.fx) * e; p.z = p.fz + (p.tz - p.fz) * e; p.y = p.hopA * 4 * s * (1 - s);
-          if (s >= 1) { const b = t - p.mvT - p.dur; p.y = p.el > 0.05 ? p.hopA * 0.4 * p.el * Math.exp(-b * 5) * Math.abs(Math.sin(b * 16)) : 0; if (b > 1.5) p.mvT = -9; }
-        }
-        p.lean += (p.leanT - p.lean) * ex(3, dt); p.leanT *= Math.exp(-dt * 0.4);
-        p.h += (p.hT - p.h) * ex(2, dt); p.w += (p.wT - p.w) * ex(2, dt); p.art *= Math.exp(-dt * artK); p.rot += p.rv * dt; p.rv *= Math.exp(-dt * 0.6);
-      }
-    },
-    camera(W, C) {
-      const T = W.T, vis = W.vis, pz = camZ + 13, a = camA + Math.sin(T * 0.25) * camAmp * 0.9 + Math.sin(T * 0.03) * 0.12, rad = 14 - vis.scale * 2;
-      lookAt(C, Math.sin(a) * rad, 5 + camAmp * 2 * Math.sin(T * 0.19 + 1), pz - Math.cos(a) * rad, 0, 0, pz);
-      C.f = Math.min(W.S.W, W.S.H) * 0.9; C.bend = Math.abs(bend) > 0.01 ? bend * 0.5 : 0;
-    },
-    background(W) {
-      const ctx = W.S.ctx;
-      ctx.fillStyle = HEX[W.bg]; ctx.fillRect(0, 0, W.S.W, W.S.H);
-      const [la, da] = PAIRS[(pair + W.env) % PAIRS.length], li = W.col(swap > 0.5 ? da : la), di = W.col(swap > 0.5 ? la : da);
-      const light = HEX[NAMES[li]], dark = HEX[NAMES[di === li ? (li === 3 ? 4 : 3) : di]];
-      const pz = camZ + 13, r0 = Math.floor((pz - 30) / TS), r1 = Math.floor((pz + 44) / TS), T = W.T, wp = warp + Math.abs(W.vis.geom) * 0.5;
-      if (wp < 0.02) W.quad(-COLS * TS, 0, r0 * TS, COLS * TS, 0, r0 * TS, COLS * TS, 0, r1 * TS, -COLS * TS, 0, r1 * TS, light);
-      for (let r = r0; r < r1; r++) for (let col = -COLS; col < COLS; col++) {
-        const dk = ((r + col) & 1) === 0;
-        if (!dk && wp < 0.02) continue;
-        const x0 = col * TS, z0 = r * TS, y = wp > 0.02 ? wp * 0.45 * Math.sin(col * 0.9 + r * 0.7 + T * 2) : 0.003;
-        W.quad(x0, y, z0, x0 + TS, y, z0, x0 + TS, y, z0 + TS, x0, y, z0 + TS, dk ? dark : light);
-      }
-    },
-    items(W) { for (const p of PC) if (p.on) W.push(W.depth(p.x, 0.5, p.z), 1, p); },
-    draw(W, it) {
-      const p = it.o, t = W.t, vis = W.vis;
-      let sc = p.dieT > 0 ? Math.max(0, 1 - (t - p.dieT) / 0.5) : 1;
-      if (p.t0 > 0 && t - p.t0 < 0.5) sc *= elastic(clamp((t - p.t0) / 0.5, 0, 1), p.el);
-      if (sc < 0.03) return;
-      const H = p.h * sc, Wd = p.w * sc, ci = W.col(p.c[p.side]), ci2 = W.col(p.c[1 - p.side]), wb = wob > 0.01 ? wob * 0.1 * Math.sin(t * 21 + p.s1 * 9) : 0;
-      const x = p.x + wb, z = p.z, y0 = p.y, lean = p.lean + (p.cap ? p.rot : 0), rot = p.rot, art = p.art + Math.abs(vis.artic) * 0.8, mg = 1 + Math.abs(vis.magnet) * 0.25;
-      const top = (hy) => x + Math.sin(lean) * hy;
-      const ty = p.type;
-      if (ty === 0) { W.box(x, y0 + 0.3 * H, z, 0.3 * Wd, 0.3 * H, 0.3 * Wd, rot, 0, lean, ci); return; }
-      if (ty === 1) { W.box(x, y0 + 0.5 * H, z, 0.45 * Wd, 0.5 * H, 0.45 * Wd, rot, 0, lean, ci); W.box(top(1.05 * H), y0 + (1.08 + art * 0.5) * H, z, 0.47 * Wd, 0.08 * H, 0.47 * Wd, rot, 0, lean, ci2); return; }
-      if (ty === 2) { W.box(x, y0 + 0.4 * H, z, 0.4 * Wd, 0.4 * H, 0.4 * Wd, rot, 0, lean, ci); W.box(top(0.95 * H) + 0.18 * Wd * Math.cos(rot), y0 + (0.98 + art * 0.6) * H, z - 0.18 * Wd * Math.sin(rot), 0.28 * Wd, 0.28 * H, 0.28 * Wd, rot + Math.PI / 4, 0.5, lean, ci); return; }
-      if (ty === 3) { for (const s of [-1, 1]) W.box(x, y0 + 0.55 * H, z, 0.5 * Wd * mg, 0.55 * H, 0.08 * Wd, rot + s * Math.PI / 4, 0, lean, ci); if (art > 0.05) W.sphere(top(1.2 * H), y0 + (1.2 + art * 0.6) * H, z, 0.12 * H, ci2); return; }
-      W.box(x, y0 + 0.45 * H, z, 0.42 * Wd, 0.45 * H, 0.42 * Wd, rot, 0, lean, ci);
-      if (ty === 4) W.sphere(top(1.15 * H), y0 + (1.18 + art * 0.6) * H, z, 0.3 * Math.min(H, Wd) * mg, ci);
-      else W.box(top(1.15 * H), y0 + (1.15 + art * 0.6) * H, z, 0.28 * Wd, 0.28 * H, 0.28 * Wd, rot + Math.PI / 4, 0, lean, ci);
-    },
-    state() { const on = PC.filter((p) => p.on); return { pieces64: on.length, types: on.reduce((a, p) => { a[p.type] = (a[p.type] || 0) + 1; return a; }, {}), warp: +warp.toFixed(2), swap: +swap.toFixed(2), bend: +bend.toFixed(2), pair, camA: +camA.toFixed(2), tall: on.filter((p) => p.h > 1.2).length, camZ: +camZ.toFixed(1) }; },
-    count: () => PC.reduce((n, p) => n + (p.on ? 1 : 0), 0),
-  };
-  return bauhausScene(canvas, spec);
-}
-
-// =====================================================================================
 // 13 — BLOCOS (Alma Siedhoff-Buscher, jogo de montar de 1923): blocos de brinquedo (vigas,
 // cilindros, prismas, arcos, esferas) montam um navio, uma torre, uma ponte, uma figura; pronta,
-// a construção segue numa fila que vai até o horizonte e a próxima começa.
+// a construção segue numa fila que vai até o horizonte e a próxima começa. Mínimo: poucos blocos,
+// separados (os encaixes à mostra), construções bem espaçadas, a fila é só uma linha.
 // KICK um bloco cai no lugar (impacto). COLOR cores dos blocos · SHAPE tipo de bloco (o do
 //      desenho, vigas, cilindros, prismas, esferas) · SWEEP de onde vem (de cima, do lado, em
 //      espiral, arremessado, brotando da mesa) · CONTOUR quique ao pousar · DISTORTION blocos tortos
@@ -805,7 +637,7 @@ export function createBauhausChess(canvas) {
 // SNARE os blocos de cima desabam e depois voltam
 // =====================================================================================
 export function createBuildingBlocks(canvas) {
-  const MAXC = 12, MAXB = 16, SP = 6.5;
+  const MAXC = 12, MAXB = 16, SP = 9.5, SPREAD = 1.3;   // mais espaço entre as construções e entre os blocos (mínimo)
   // desenhos: [tipo, x, y, z, meia-largura, meia-altura, meia-profundidade, cor]; tipo 0 viga, 1 cilindro, 2 prisma, 3 arco, 4 esfera
   const TPL = [
     [[0, 0, 0.25, 0, 1.5, 0.25, 0.45, 1], [2, 1.75, 0.3, 0, 0.3, 0.3, 0.45, 0], [0, -0.9, 0.7, 0, 0.45, 0.2, 0.35, 2], [1, 0.2, 1.4, 0, 0.08, 0.9, 0.08, 3], [2, 0.55, 1.3, 0, 0.45, 0.45, 0.05, 4], [0, 0.2, 2.4, 0, 0.18, 0.1, 0.05, 0], [4, -0.9, 1.1, 0, 0.18, 0.18, 0.18, 0], [0, -1.6, 0.6, 0, 0.12, 0.12, 0.35, 3]],
@@ -815,7 +647,7 @@ export function createBuildingBlocks(canvas) {
   ];
   const CN = Array.from({ length: MAXC }, () => ({ on: false, z: 0, zT: 0, x: 0, yaw: 0, tpl: 0, nB: 8, n: 0, sc: 1, scT: 1, ysc: 1, yscT: 1, inv: 0, invT: 0, art: 0, skew: 0, lean: 0, cur: false,
     B: Array.from({ length: MAXB }, () => ({ on: false, type: 0, c: 0, x: 0, y: 0, z: 0, hw: 0.3, hh: 0.3, hd: 0.3, tx: 0, ty: 0, tz: 0, sx: 0, sy: 0, sz: 0, mv: -9, t0: -9, from: 0, el: 0, ox: 0, oz: 0, rot: 0, fall: false, vx: 0, vy: 0, vz: 0, fx: 0, fy: 0, fz: 0, backT: -9 })) }));
-  let moveDur = 0.6, bench = 8, spinA = 0, spinV = 0, spinK = 1, bend = 0, bendT = 0, bK = 0.15, camAmp = 0, camAmpT = 0, wob = 0, tplNext = 0, holdT = -9, holdLife = 1e9, artK = 1.1, nPer = 8, matK = 0, typeSub = 0, fromM = 0;
+  let moveDur = 0.6, bench = 8, spinA = 0, spinV = 0, spinK = 1, bend = 0, bendT = 0, bK = 0.15, camAmp = 0, camAmpT = 0, wob = 0, tplNext = 0, holdT = -9, holdLife = 1e9, artK = 1.1, nPer = 5, matK = 0, typeSub = 0, fromM = 0;
   let cur = null;
   function startConstruction(W) {
     const c = CN.find((q) => !q.on) || CN.reduce((a, b) => (a.z > b.z ? a : b));
@@ -831,7 +663,7 @@ export function createBuildingBlocks(canvas) {
     W.counts.shipped++;
     startConstruction(W);
   }
-  function slotOf(c, i, out) { const T = TPL[c.tpl], s = T[i % T.length], k = Math.floor(i / T.length); out[0] = s[1] + k * 0.25; out[1] = s[2] + k * 0.9; out[2] = s[3]; return s; }
+  function slotOf(c, i, out) { const T = TPL[c.tpl], s = T[i % T.length], k = Math.floor(i / T.length); out[0] = (s[1] + k * 0.25) * SPREAD; out[1] = s[2] * SPREAD + k * 1.1; out[2] = s[3] * SPREAD; return s; }
   const SL = [0, 0, 0];
   function place(W, c, v, k) {
     if (c.n >= c.nB) return null;
@@ -845,15 +677,15 @@ export function createBuildingBlocks(canvas) {
     env: ENV7, envLight: LIGHT, envDark: DARK, maxFigs: 14,
     reset(W) {
       for (const c of CN) c.on = false;
-      moveDur = 0.6; spinA = 0; spinV = 0; spinK = 1; bend = bendT = 0; bK = 0.15; camAmp = camAmpT = 0; wob = 0; tplNext = 0; holdT = -9; holdLife = 1e9; artK = 1.1; nPer = 8; matK = 0; typeSub = 0; fromM = 0;
+      moveDur = 0.6; spinA = 0; spinV = 0; spinK = 1; bend = bendT = 0; bK = 0.15; camAmp = camAmpT = 0; wob = 0; tplNext = 0; holdT = -9; holdLife = 1e9; artK = 1.1; nPer = 5; matK = 0; typeSub = 0; fromM = 0;
       W.counts.blocks = 0; W.counts.constructions = 0; W.counts.shipped = 0; W.counts.tumbles = 0;
       // a fila já existe (o que foi montado antes) e uma construção começa
-      for (let q = 3; q >= 1; q--) { startConstruction(W); const c = cur; for (let i = 0; i < c.nB; i++) place(W, c, 1, { mat: null, contour: 0, dist: 0 }); c.cur = false; c.z = c.zT = bench + q * SP; for (const b of c.B) b.t0 = -9; }
+      for (let q = 2; q >= 1; q--) { startConstruction(W); const c = cur; for (let i = 0; i < c.nB; i++) place(W, c, 1, { mat: null, contour: 0, dist: 0 }); c.cur = false; c.z = c.zT = bench + q * SP; for (const b of c.B) b.t0 = -9; }
       startConstruction(W);
       for (let i = 0; i < 2; i++) { const b = place(W, cur, 1, { mat: null, contour: 0, dist: 0 }); if (b) b.t0 = -9; }
     },
     kick(W, v, c) {
-      matK = st5(c.color); typeSub = st5(c.shape); fromM = st5(c.sweep); nPer = Math.round(ANC(c.decay, [3, 5, 8, 11, 14]));
+      matK = st5(c.color); typeSub = st5(c.shape); fromM = st5(c.sweep); nPer = Math.round(ANC(c.decay, [2, 3, 5, 7, 9]));
       if (!cur) startConstruction(W);
       cur.nB = Math.max(cur.n, Math.min(MAXB, nPer));
       if (cur.n >= cur.nB) ship(W);
@@ -921,17 +753,17 @@ export function createBuildingBlocks(canvas) {
       }
     },
     camera(W, C) {
-      const T = W.T, vis = W.vis, a = -0.5 + Math.sin(T * 0.22) * camAmp * 1.1 + Math.sin(T * 0.05) * 0.2, rad = 5.6 - vis.scale * 1.2, pz = bench + 0.3;
-      lookAt(C, Math.sin(a) * rad, 2.5 + camAmp * 2 * Math.sin(T * 0.17 + 1), pz - Math.cos(a) * rad, 0, 1.15, pz + 1.2);
+      const T = W.T, vis = W.vis, a = -0.5 + Math.sin(T * 0.22) * camAmp * 1.1 + Math.sin(T * 0.05) * 0.2, rad = 7 - vis.scale * 1.4, pz = bench + 0.3;
+      lookAt(C, Math.sin(a) * rad, 2.9 + camAmp * 2 * Math.sin(T * 0.17 + 1), pz - Math.cos(a) * rad, 0, 1.4, pz + 1.6);
       C.f = Math.min(W.S.W, W.S.H) * 0.95; C.bend = 0;
     },
     background(W) {
       const ctx = W.S.ctx, bi = NAMES.indexOf(W.bg), fi = W.col(NAMES.indexOf(W.fg));
       ctx.fillStyle = HEX[W.bg]; ctx.fillRect(0, 0, W.S.W, W.S.H);
       W.floor(0, TONE[bi][W.bg === 'black' ? 0 : 1], 0, bench);
-      // a esteira da fila (uma faixa sólida que vai até o horizonte)
+      // a fila: só uma linha fina até o horizonte (mínimo)
       const steps = 16; let px = 0, pz = bench + 2.5;
-      for (let i = 1; i <= steps; i++) { const z = bench + 2.5 + (i / steps) * SP * 13, x = bend * Math.pow((z - bench) / SP, 2) * 0.9; W.quad(px - 1.7, 0.004, pz, px + 1.7, 0.004, pz, x + 1.7, 0.004, z, x - 1.7, 0.004, z, HEX[NAMES[fi]]); px = x; pz = z; }
+      for (let i = 1; i <= steps; i++) { const z = bench + 2.5 + (i / steps) * SP * 13, x = bend * Math.pow((z - bench) / SP, 2) * 0.9; W.quad(px - 0.06, 0.004, pz, px + 0.06, 0.004, pz, x + 0.06, 0.004, z, x - 0.06, 0.004, z, HEX[NAMES[fi]]); px = x; pz = z; }
     },
     items(W) { for (const q of CN) if (q.on) for (let i = 0; i < q.n; i++) { const b = q.B[i]; if (b.on) W.push(W.depth(q.x + b.x * q.sc, b.y, q.z + b.z * q.sc), 1, q, i); } },
     draw(W, it) {
@@ -952,7 +784,7 @@ export function createBuildingBlocks(canvas) {
       lx += (q.skew + q.lean + vis.geom * 0.3) * ly * 0.3;
       const yaw = (q.cur ? spinA : q.yaw) + (wob > 0.01 ? wob * 0.05 * Math.sin(t * 19 + it.a) : 0), cs = Math.cos(yaw), sn = Math.sin(yaw);
       const wx = q.x + (lx * cs + lz * sn) * sc + dx, wz = q.z + (-lx * sn + lz * cs) * sc + dz, wy = ly * sc + dy, ci = W.col(b.c), mg = 1 + Math.abs(vis.magnet) * 0.2;
-      const J = 0.93, hw = b.hw * sc * mg * J, hh = b.hh * sc * ys * J, hd = b.hd * sc * mg * J, rot = -yaw + b.rot;   // J: os encaixes ficam visíveis (Buscher)
+      const J = 0.82, hw = b.hw * sc * mg * J, hh = b.hh * sc * ys * J, hd = b.hd * sc * mg * J, rot = -yaw + b.rot;   // J: os encaixes ficam visíveis (Buscher)
       if (hw < 0.01) return;
       if (b.type === 1) W.cyl(wx, wy, wz, Math.max(hw, hd), hh, ci);
       else if (b.type === 2) W.prism(wx, wy, wz, hw, hh, hd, rot, ci);   // vela, telhado, rampa: prisma triangular
@@ -1127,8 +959,15 @@ export function createColorCircle(canvas) {
 //      SWEEP giro e espelho · CONTOUR as formas saem da tela e flutuam · DECAY quanto dura
 // SNARE as formas se estilhaçam
 // =====================================================================================
-export function createLightPlay(canvas) {
+export function createLightPlay(canvas, opts = {}) {
   const MAXS = 34, ZS = 26, SH = 16, LAMPX = 4, LAMPZ = [12, 16, 20], LY = 1.1;
+  // o boneco (na sessão 1, depois da escada): anda na frente das lâmpadas; o KICK é um pulo e a lâmpada
+  // mais perto acende (e o feixe dela); uma luz de ribalta no chão, à frente dele, projeta a sombra dele
+  // na tela (e no chão) — o teatro de sombras da Bauhaus; a CAIXA faz ele crescer (e a sombra); o CHORD
+  // ergue os braços
+  const FIG = opts.figure ? { x: 0, y: 0, z: 9, yaw: Math.PI / 2, s: 1, walk: 0, stride: 0.45, armUp: 0, flail: 0, crouch: 0, twist: 0, lean: 0.1, skew: 0, frac: 0, t: 0, cols: [2, 4, 3] } : null;
+  const FJ = newJoints(), FS = newJoints(), LIT = new Map();
+  let fjT = -9, fjA = 0, fsT = 1, faT = -9, faLife = 1, fdir = 1, fwx = 0;
   const SHP = Array.from({ length: MAXS }, () => ({ on: false, bT: -9, kind: 0, x: 0, y: 0, hx: 0, hy: 0, s: 1, sT: 1, asp: 1, c: 0, mv: 0, ph: 0, sp: 1, t0: -9, el: 0, life: 1e9, born: 0, dieT: -9, rot: 0, rv: 0, skew: 0, lx: 0, lz: 0, tx: 0, ty: 0, fw: 0, fwT: 0, dz: 0, dzT: 0, jT: -9, jA: 0, s1: 0 }));
   let camX = 0, boost = 0, orb = 0, orbV = 0, orbK = 1, curve = 0, curveT = 0, cK = 0.15, camAmp = 0, camAmpT = 0, wob = 0, holdT = -9, holdLife = 1e9, mirror = 0, mirrorT = 0, sMul = 1, sMulT = 1;
   const PX = new Float32Array(8), PY = new Float32Array(8), PZ = new Float32Array(8), P = [0, 0, 0];
@@ -1143,12 +982,34 @@ export function createLightPlay(canvas) {
   }
   const visible = () => SHP.filter((e) => e.on && e.dieT < 0 && Math.abs(e.x - camX) < 26);
   const screenZ = (x) => ZS + curve * Math.pow((x - camX) / 10, 2) * 4;
+  // a sombra do boneco: a ribalta (no chão, um pouco à frente dele; o BASS a balança) é a luz; cada junta
+  // vira um ponto na tela (ou no chão, se a sombra cai antes da tela) — volumes chapados no tom escuro
+  const SA = [0, 0, 0], SB = [0, 0, 0];
+  function shadowPt(L, P, out) {
+    const zs = screenZ(P[0]) - 0.03, tw = (zs - L[2]) / Math.max(0.05, P[2] - L[2]), yw = L[1] + (P[1] - L[1]) * tw;
+    if (yw >= 0) { out[0] = L[0] + (P[0] - L[0]) * tw; out[1] = yw; out[2] = zs; return 1; }
+    const tf = L[1] / Math.max(0.02, L[1] - P[1]); out[0] = L[0] + (P[0] - L[0]) * tf; out[1] = 0.004; out[2] = L[2] + (P[2] - L[2]) * tf; return 0;
+  }
+  function shadow(W) {
+    if (!FIG) return;
+    const L = [FIG.x + 0.5 + Math.sin(orb) * 1.6, 0.35, FIG.z - 3.2];
+    manJoints(FIG, FS);
+    const fi = W.col(NAMES.indexOf(W.fg)), bi = NAMES.indexOf(W.bg), cw = TONE[fi][2] === HEX[W.bg] ? TONE[fi][0] : TONE[fi][2], cf = TONE[bi][2];
+    const u = FIG.s, ctx = W.S.ctx;
+    const seg = (a, b, w) => { const pa = shadowPt(L, FS[a], SA), pb = shadowPt(L, FS[b], SB); const k = (FS[a][2] - L[2]) > 0 ? (screenZ(FIG.x) - L[2]) / (FS[a][2] - L[2]) : 1; W.line(SA[0], SA[1], SA[2], SB[0], SB[1], SB[2], w * u * (pa && pb ? k : 1.4), pa || pb ? cw : cf); };
+    ctx.lineCap = 'round';
+    for (const k of ['L', 'R']) { seg('hi' + k, 'kn' + k, 0.1); seg('kn' + k, 'ft' + k, 0.09); seg('sh' + k, 'el' + k, 0.08); seg('el' + k, 'ha' + k, 0.07); }
+    seg('pelv', 'chest', 0.3); seg('neck', 'head', 0.08);
+    ctx.lineCap = 'butt';
+    if (shadowPt(L, FS.head, SA)) { const P = [0, 0, 0], k = (screenZ(FIG.x) - L[2]) / Math.max(0.05, FS.head[2] - L[2]); if (W.proj(SA[0], SA[1], SA[2], P)) { ctx.fillStyle = cw; ctx.beginPath(); ctx.arc(P[0], P[1], 0.14 * u * k * P[2], 0, TAU); ctx.fill(); } }
+  }
   const spec = {
     env: [["black", "cream"], ["blue", "cream"], ["black", "yellow"], ["blue", "yellow"], ["red", "cream"], ["black", "red"], ["blue", "red"]], envLight: [0, 4, 5], envDark: [1, 2, 3, 6], maxFigs: 14, figSize: 0.5,
     reset(W) {
       for (const e of SHP) e.on = false;
       camX = 0; boost = 0; orb = 0; orbV = 0; orbK = 1; curve = curveT = 0; cK = 0.15; camAmp = camAmpT = 0; wob = 0; holdT = -9; holdLife = 1e9; mirror = mirrorT = 0; sMul = sMulT = 1;
       W.counts.lights = 0; W.counts.shattered = 0; W.counts.echoesOfLight = 0;
+      if (FIG) { FIG.x = 0; FIG.y = 0; FIG.s = fsT = 1; fjT = -9; fjA = 0; faT = -9; FIG.walk = 0; LIT.clear(); W.counts.hops = 0; W.counts.lampsLit = 0; }
       for (let i = 0; i < 9; i++) { const e = add(W, (R() * 5) | 0, (R() - 0.5) * 30, 3 + R() * 10, [0, 1, 2, 4][(R() * 4) | 0], 1.4 + R() * 2, 0, 1e9, 0); e.t0 = -9; }
     },
     kick(W, v, c) {
@@ -1158,6 +1019,13 @@ export function createLightPlay(canvas) {
       const vs = visible(); for (let i = 0; i < 2 && vs.length; i++) vs[(R() * vs.length) | 0].bT = t;   // mais duas lâmpadas piscam
       for (const q of vs) { q.jT = t; q.jA = (0.6 + 0.8 * v) * (1 + c.contour * 1.5); q.el = Math.max(q.el, c.contour); if (c.sweep > 0.05) q.mv = mv; if (c.dist > 0.05) q.skew = Math.max(q.skew, c.dist * (0.4 + R() * 0.6)); if (c.decay < 0.2 && q.life > 1e8 && R() < 0.3) q.life = t - q.born + 0.8 + R(); }
       boost = Math.min(1.5, boost + 0.12 * v);
+      if (FIG) {   // o pulo, e a lâmpada mais perto dele acende (com o feixe das formas dela)
+        fjT = t; fjA = 0.25 + 0.35 * v; W.counts.hops++;
+        const lx = Math.round(FIG.x / LAMPX) * LAMPX, lz = LAMPZ[0];
+        LIT.set(lx + ',' + lz, t); W.counts.lampsLit++;
+        for (const q of SHP) if (q.on && Math.abs(q.lx - lx) < LAMPX * 0.6) q.bT = t;
+        if (LIT.size > 24) for (const [k, v2] of LIT) if (t - v2 > 2) LIT.delete(k);
+      }
     },
     bass(W, v, c) {
       const dir = c.color > 0.5 ? -1 : 1;
@@ -1179,6 +1047,7 @@ export function createLightPlay(canvas) {
       });
       sMulT = cfg === 1 ? 1.6 : cfg === 2 ? 0.55 : 1;
       if (cfg) list.forEach((q, i) => { q.asp = cfg === 3 ? 2.2 : cfg === 4 ? (i % 2 ? 1.9 : 0.55) : 1; });
+      if (FIG) { faT = t; faLife = Math.min(8, holdLife); }
       for (const q of list) { q.rv = (q.s1 > 0 ? 1 : -1) * c.sweep * 2.2; q.dzT = -(0.5 + q.s1 * 0.5 + 0.5) * c.contour * 8; if (c.dist > 0.05) q.skew = Math.max(q.skew, c.dist); }
       if (c.sweep > 0.8) mirrorT = 1 - mirrorT;
     },
@@ -1186,15 +1055,26 @@ export function createLightPlay(canvas) {
       const t = W.t, list = visible(), n = Math.min(list.length, 1 + Math.round(c.shape * 4)), dir = st5(c.sweep), force = 0.7 + c.contour * 1.6;
       for (let i = 0; i < n; i++) { const e = list.splice((R() * list.length) | 0, 1)[0]; e.dieT = t; W.counts.shattered++; W.shards(e.x, e.y, screenZ(e.x) - 0.3, e.c, 6 + Math.round(4 * v), dir === 2 ? 2 : dir, force, Math.sign(e.x - camX || 1), 1, 0.2); }
       if (c.dist > 0.05) for (const q of visible()) q.skew = Math.max(q.skew, c.dist * (0.6 + R() * 0.6));
+      if (FIG) { fsT = Math.min(2.4, 1.45 + 0.5 * v + (fsT - 1) * 0.4); FIG.skew = c.dist * (R() < 0.5 ? -1 : 1); FIG.frac = c.contour * 0.5; }
     },
     hatFrom(W, i) { const lx = Math.round((camX + (R() - 0.5) * 20) / LAMPX) * LAMPX, lz = LAMPZ[(R() * LAMPZ.length) | 0]; const l = visible(); return { x: lx, y: LY, z: lz, c: l.length ? l[(R() * l.length) | 0].c : 2 }; },
     percAt: () => ({ x: camX + (R() - 0.5) * 16, y: 0, z: ZS - 3 - R() * 3, dir: R() < 0.5 ? -1 : 1, vz: 0 }),
     axis: () => ({ x: camX, y: 6 }),
+    focus: FIG ? () => ({ x: FIG.x, y: 1.1 * FIG.s, z: FIG.z, r: 0.9 * FIG.s }) : undefined,   // a volta pra escada: a porta abre em volta do boneco
     update(W, dt, t) {
       boost *= Math.exp(-dt * 1.3); camX += dt * 1.2 * W.speed * (1 + boost);
       orbV *= Math.exp(-dt * orbK); orb += orbV * dt; curve += (curveT - curve) * ex(1.2, dt); curveT *= Math.exp(-dt * cK);
       camAmp += (camAmpT - camAmp) * ex(0.8, dt); camAmpT *= Math.exp(-dt * cK); wob *= Math.exp(-dt * 0.5); mirror += (mirrorT - mirror) * ex(2, dt); sMul += (sMulT - sMul) * ex(2, dt);
       if (holdLife < 1e8 && t - holdT > holdLife) { holdLife = 1e9; sMulT = 1; for (const e of SHP) if (e.on) { e.fwT = 0; e.dzT = 0; e.asp = 1; } }
+      if (FIG) {
+        // anda junto com a tela (um pouco à frente ou atrás do centro), entre as fileiras de 16 e 20
+        const nx = camX + 1.5 + Math.sin(W.T * 0.12) * 4, vx = (nx - FIG.x) / Math.max(dt, 1e-3);
+        fdir = vx < -0.05 ? -1 : vx > 0.05 ? 1 : fdir; fwx += Math.abs(nx - FIG.x); FIG.x = nx; FIG.z = 9;
+        FIG.walk = (fwx / 1.1) % 1; FIG.stride = clamp(Math.abs(vx) * 0.25, 0.15, 0.6); FIG.yaw = fdir * Math.PI / 2;
+        const a = t - fjT, d = 0.42; FIG.y = a < d ? fjA * 4 * (a / d) * (1 - a / d) : 0; FIG.crouch = a >= d && a < d + 0.4 ? Math.sin((a - d) / 0.4 * Math.PI) * 0.4 : 0;
+        fsT += (1 - fsT) * ex(0.35, dt); FIG.s += (fsT - FIG.s) * ex(5, dt); FIG.skew *= Math.exp(-dt * 0.5); FIG.frac *= Math.exp(-dt * 1.2);
+        const ua = t - faT; FIG.armUp = ua < faLife ? Math.min(1, ua / 0.3) : Math.max(0, 1 - (ua - faLife) / 0.6); FIG.t = t;
+      }
       for (const e of SHP) {
         if (!e.on) continue;
         if (e.x < camX - 40) { e.on = false; continue; }
@@ -1229,14 +1109,17 @@ export function createLightPlay(canvas) {
       let n = 0;
       for (const lz of LAMPZ) for (let lx = Math.floor((camX - 30) / LAMPX) * LAMPX; lx < camX + 30 && n < LMP.length; lx += LAMPX) { const l = LMP[n++]; l.x = lx; l.z = lz; W.push(W.depth(lx, 0.4, lz), 3, l); }
       for (const e of SHP) if (e.on) { W.push(W.depth(e.x, e.y, screenZ(e.x) + e.dz - 0.05), 1, e); W.push(W.depth((e.x + e.lx) / 2, e.y / 2, (screenZ(e.x) + e.lz) / 2), 2, e); }
+      if (FIG) { W.push(W.depth(FIG.x, 1, FIG.z), 4, FIG); W.push(W.depth(FIG.x, 2, screenZ(FIG.x) - 0.03), 5, FIG); }
     },
     draw(W, it) {
       const t = W.t, vis = W.vis;
-      if (it.k === 3) {   // a lâmpada (Wagenfeld: esfera, haste e base — sem brilho, só formas sólidas)
-        const lx = it.o.x, lz = it.o.z;
-        W.cyl(lx, 0.035, lz, 0.34, 0.035, W.col(3)); W.box(lx, 0.55, lz, 0.035, 0.5, 0.035, 0, 0, 0, W.col(3)); W.sphere(lx, LY, lz, 0.27, W.col(4));
+      if (it.k === 3) {   // a lâmpada (Wagenfeld: esfera, haste e base — sem brilho, só formas sólidas); acesa pelo boneco, amarela
+        const lx = it.o.x, lz = it.o.z, lit = FIG ? t - (LIT.get(lx + ',' + lz) ?? -9) < 0.9 : false;
+        W.cyl(lx, 0.035, lz, 0.34, 0.035, W.col(3)); W.box(lx, 0.55, lz, 0.035, 0.5, 0.035, 0, 0, 0, W.col(3)); W.sphere(lx, LY, lz, 0.27, W.col(lit ? 2 : 4));
         return;
       }
+      if (it.k === 4) { mannequin(W, FIG, FJ); return; }
+      if (it.k === 5) { shadow(W); return; }
       const e = it.o;
       let k = e.t0 > 0 ? elastic(clamp((t - e.t0) / 0.45, 0, 1), e.el) : 1;
       if (e.dieT > 0) k *= Math.max(0, 1 - (t - e.dieT) / 0.5);
@@ -1264,7 +1147,7 @@ export function createLightPlay(canvas) {
       for (let i = 0; i < n; i++) { PX[i] += x + sk * PY[i] * (e.s1 > 0 ? 0.8 : -0.8); PY[i] += y; PZ[i] = z; }
       W.poly(PX, PY, PZ, n, col);
     },
-    state() { const on = SHP.filter((e) => e.on); return { lightsOn: on.length, kinds: on.reduce((a, e) => { a[e.kind] = (a[e.kind] || 0) + 1; return a; }, {}), orb: +orb.toFixed(2), curve: +curve.toFixed(2), mirror: +mirror.toFixed(2), sMul: +sMul.toFixed(2), floating: on.filter((e) => e.dz < -0.5).length, camX: +camX.toFixed(1) }; },
+    state() { const on = SHP.filter((e) => e.on); return { ...(FIG ? { fig: { x: +FIG.x.toFixed(1), s: +FIG.s.toFixed(2), arms: +FIG.armUp.toFixed(2) } } : {}), lightsOn: on.length, kinds: on.reduce((a, e) => { a[e.kind] = (a[e.kind] || 0) + 1; return a; }, {}), orb: +orb.toFixed(2), curve: +curve.toFixed(2), mirror: +mirror.toFixed(2), sMul: +sMul.toFixed(2), floating: on.filter((e) => e.dz < -0.5).length, camX: +camX.toFixed(1) }; },
     count: () => SHP.reduce((n, e) => n + (e.on ? 1 : 0), 0),
   };
   return bauhausScene(canvas, spec);

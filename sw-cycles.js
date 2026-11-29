@@ -4,7 +4,7 @@
    - Com internet, busca sempre a versão mais nova (rede primeiro) e atualiza
      o que está guardado; sem internet, usa o guardado.
    Registrado com escopo ./cycles.html pra não interferir nos outros apps do site. */
-const CACHE = "cycles-visual-v64";
+const CACHE = "cycles-visual-v65";
 const CORE = [
   "cycles.html",
   "css/cycles.css",
@@ -16,13 +16,14 @@ const CORE = [
   "js/fm-figures.js",
   "js/cycles-3d.js",
   "js/projeto2.js",
-  "js/endless-climb.js",
   "js/bauhaus-orbital-024.js",
   "js/infinite-microcosmos-030.js",
   "js/bauhaus-scenes.js",
   "js/beno-rhythmic.js",
   "js/bauhaus-infinito.js",
-  "js/portais-tear.js",
+  "js/cruzamento.js",
+  "js/escada-bauhaus.js",
+  "js/oficinas-novas.js",
   "js/bauhaus-kit.js",
   "js/bauhaus-oficinas.js",
   "js/vendor/three-r128.min.js",
