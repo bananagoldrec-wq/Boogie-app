@@ -270,12 +270,14 @@ const sentLog = []; // [{ pg, t }] o que o app pediu (o eco atrasado de um pedid
 function clearQueue() { queued = 0; clearTimeout(queueTimer); tabs.forEach((b) => b.classList.remove('queued')); }
 // pede ao Cycles o pattern da sessão. Sem o MIDI conectado ainda, conecta (o clique na aba vale como
 // permissão) e pede assim que abrir — trocar de sessão no computador sempre tenta trocar a música.
+let triedConnect = false;
 function askCycles(n) {
   const M = MIDI();
   if (!M) return 0;
   const pg = openPattern(n);
   const done = (sent) => { if (sent) { sentLog.push({ pg, t: performance.now() }); if (sentLog.length > 12) sentLog.shift(); } return sent; };
-  if (M.opts().send && !M.connected()) {
+  if (M.opts().send && !M.connected() && !triedConnect) {   // uma tentativa por vez que o app abre (negado ou sem MIDI: não insiste)
+    triedConnect = true;
     M.connect().then((ok) => { if (ok && (proj === n || queued === n)) done(M.sendProgram(pg)); });
     return 0;
   }

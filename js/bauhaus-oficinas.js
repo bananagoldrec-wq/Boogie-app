@@ -753,7 +753,7 @@ export function createBuildingBlocks(canvas) {
       }
     },
     camera(W, C) {
-      const T = W.T, vis = W.vis, a = -0.5 + Math.sin(T * 0.22) * camAmp * 1.1 + Math.sin(T * 0.05) * 0.2, rad = 7 - vis.scale * 1.4, pz = bench + 0.3;
+      const T = W.T, vis = W.vis, a = -0.5 + Math.sin(T * 0.22) * camAmp * 1.1 + Math.sin(T * 0.05) * 0.2, rad = 6 - vis.scale * 1.3, pz = bench + 0.3;
       lookAt(C, Math.sin(a) * rad, 2.9 + camAmp * 2 * Math.sin(T * 0.17 + 1), pz - Math.cos(a) * rad, 0, 1.4, pz + 1.6);
       C.f = Math.min(W.S.W, W.S.H) * 0.95; C.bend = 0;
     },

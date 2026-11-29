@@ -1680,7 +1680,10 @@
       if (!pcLog.offWarned) { pcLog.offWarned = true; pcFail(n, "“Trocar o pattern do Cycles quando eu trocar de sessão” está desligado no ⚙.", story); }
       return 0;
     }
-    if (!midi) { pcFail(n, "o MIDI não está conectado. Toque em Conectar MIDI.", story); return 0; }
+    if (!midi) {   // sem MIDI (Demo, áudio): avisa na tela uma vez só; a travessia automática nem avisa
+      if (story || pcLog.noMidiWarned) { log(`program change ${n} (pattern ${patName(n)}) não saiu: MIDI não conectado`); return 0; }
+      pcLog.noMidiWarned = true; pcFail(n, "o MIDI não está conectado. Toque em Conectar MIDI."); return 0;
+    }
     const outs = pcOutputs();
     if (!outs.length) { pcFail(n, "o computador não acha nenhuma saída MIDI. Confira o cabo USB do Cycles.", story); return 0; }
     const chs = settings.pcCh >= 1 && settings.pcCh <= 16 ? [settings.pcCh] : Array.from({ length: 16 }, (_, i) => i + 1);

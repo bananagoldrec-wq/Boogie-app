@@ -457,7 +457,18 @@ export function createTubes(canvas) {
       // o tubo contínuo: cada trecho entra esticando (com mola, CONTOUR)
       const tube = HEX[NAMES[W.col(3)]];   // o aço: preto (no fundo preto, a cor que aparece)
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      for (let i = 0; i < q.n; i++) {
+      // os trechos prontos num traço só (rápido); os que ainda esticam, um por um
+      let i = 0;
+      const P0 = [0, 0, 0], PC = [0, 0, 0];
+      if (W.proj(ox, oy + 0.6 * s, oz, PC)) {
+        ctx.beginPath(); let pen = false;
+        for (; i < q.n && t - q.segT[i] >= 0.22 * (q.el > 0.05 ? 1.6 : 1); i++) {
+          if (!pen) { pt(i, A); if (W.proj(A[0], A[1], A[2], P0)) { ctx.moveTo(P0[0], P0[1]); pen = true; } }
+          pt(i + 1, B); if (W.proj(B[0], B[1], B[2], P0)) { if (pen) ctx.lineTo(P0[0], P0[1]); else { ctx.moveTo(P0[0], P0[1]); pen = true; } } else pen = false;
+        }
+        ctx.strokeStyle = tube; ctx.lineWidth = Math.max(1, 0.06 * s * PC[2]); ctx.stroke();
+      }
+      for (; i < q.n; i++) {
         const a = clamp((t - q.segT[i]) / 0.22, 0, 1); if (a <= 0) break;
         const e = q.el > 0.05 ? elastic(a, q.el) : easeOut(a);
         pt(i, A); pt(i + 1, B);
