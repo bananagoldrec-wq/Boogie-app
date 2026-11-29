@@ -16,11 +16,11 @@
    Desenho do mais longe pro mais perto: a cena empurra itens com W.push(profundidade, tipo, obj). */
 import {
   HEX, NAMES, TONE, shade, clamp, now, easeOut, easeBack, visibleOn, NEU, PR, st5, ANC, VIS, FIGS, MATS, pickC,
-  figProjector, createStage, makeCam, lookAt, toCam, QX, QY, QZ, fillPoly, drawSphere, depthOf, drawCylinder, drawCrystal, drawLine3,
+  figProjector, createStage, makeCam, lookAt, toCam, QX, QY, QZ, fillPoly, drawSphere, depthOf, drawCylinder, drawCrystal, drawLine3, WHEEL, makeWipe,
 } from './bauhaus-scenes.js';
 import { makePieces, boxM, rotM, quad, rollCam, PL, QQ, shardVel, pickEnv, elastic } from './bauhaus-infinito.js';
 
-export { HEX, NAMES, TONE, shade, clamp, now, easeOut, easeBack, visibleOn, NEU, st5, ANC, MATS, pickC, lookAt, toCam, QX, QY, QZ, QQ, PL, fillPoly, depthOf, rotM, elastic, rollCam };
+export { HEX, NAMES, TONE, shade, clamp, now, easeOut, easeBack, visibleOn, NEU, st5, ANC, MATS, pickC, lookAt, toCam, QX, QY, QZ, QQ, PL, fillPoly, depthOf, rotM, elastic, rollCam, WHEEL };
 
 const R = () => Math.random();
 
@@ -34,11 +34,15 @@ export function bauhausScene(canvas, spec) {
   const ordI = [], depA = new Float32Array(MAXIT), BM = new Float32Array(9);
   const P2 = [new Float32Array(16), new Float32Array(16), new Float32Array(16)];
   let envT = -9, envLife = 1e9, figs = null, projFig = null, S = null;
+  const wipe = makeWipe();
 
+  const PRA = Array.from({ length: 6 }, () => [0, 0, 0]), PRF = [[0, 1, 2], [5, 4, 3], [0, 1, 4, 3], [1, 2, 5, 4], [2, 0, 3, 5]], PRT = [1, 1, 2, 0, 1];
+  const PRD = new Float32Array(5), PRO = [0, 1, 2, 3, 4], PPX = new Float32Array(8), PPY = new Float32Array(8), PPZ = new Float32Array(8);
   const W = {
     C, S: null, t0: now(), t: 0, T: 0, dt: 0, speed: 1, bpm: null, env: 0, envSwap: false, bg: 'cream', fg: 'black', hue: 0, vis: null, counts: {}, n: 0, pcs,
-    // cor de uma peça: o LFO de cor desloca a paleta, e a peça nunca some no fundo
-    col: (ci) => visibleOn((((ci + W.hue) % 5) + 5) % 5, W.bg),
+    // cor de uma peça: o LFO de cor desloca a paleta, e a peça nunca some no fundo (as cores além das
+    // primárias giram no círculo de Itten; as terras ficam como estão)
+    col: (ci) => { if (ci < 5) return visibleOn((((ci + W.hue) % 5) + 5) % 5, W.bg); if (!W.hue) return ci; const k = WHEEL.indexOf(ci); return k < 0 ? ci : WHEEL[(k + W.hue * 2) % 12]; },
     hex: (ci) => HEX[NAMES[ci]],
     push(d, k, o, a = 0) { if (W.n >= MAXIT) return null; const it = IT[W.n++]; it.d = d; it.k = k; it.o = o; it.a = a; return it; },
     depth: (x, y, z) => depthOf(C, x, y, z),
@@ -48,6 +52,16 @@ export function bauhausScene(canvas, spec) {
     crystal: (x, y, z, r, rot, ci) => drawCrystal(W.S, C, x, y, z, r, rot, ci),
     line: (x0, y0, z0, x1, y1, z1, w, col) => drawLine3(W.S, C, x0, y0, z0, x1, y1, z1, w, col),
     quad: (x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, col) => quad(W.S, C, x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, col),
+    // prisma de seção triangular (vela, telhado, rampa): base embaixo, ponta em cima, espessura em z;
+    // as 5 faces do mais longe pro mais perto, cada uma com o tom da direção dela
+    prism(x, y, z, hw, hh, hd, yaw, ci) {
+      const c = Math.cos(yaw || 0), sn = Math.sin(yaw || 0), T = TONE[ci], A = PRA;
+      const L = [-hw, hw, 0], H = [-hh, -hh, hh];
+      for (let k = 0; k < 6; k++) { const lx = L[k % 3], dz = k < 3 ? -hd : hd; A[k][0] = x + lx * c + dz * sn; A[k][1] = y + H[k % 3]; A[k][2] = z - lx * sn + dz * c; }
+      for (let f = 0; f < 5; f++) { const ids = PRF[f]; let mx = 0, my = 0, mz = 0; for (const i of ids) { mx += A[i][0]; my += A[i][1]; mz += A[i][2]; } PRD[f] = depthOf(C, mx / ids.length, my / ids.length, mz / ids.length); }
+      PRO.sort((a, b) => PRD[b] - PRD[a]);
+      for (const f of PRO) { const ids = PRF[f]; for (let k = 0; k < ids.length; k++) { PPX[k] = A[ids[k]][0]; PPY[k] = A[ids[k]][1]; PPZ[k] = A[ids[k]][2]; } W.poly(PPX, PPY, PPZ, ids.length, T[PRT[f]]); }
+    },
     // polígono 3D sólido de até 8 pontos (xs, ys, zs) recortado no plano perto
     poly(xs, ys, zs, n, col) { for (let i = 0; i < n; i++) toCam(C, xs[i], ys[i], zs[i], QQ, i); fillPoly(W.S, C, n, col); },
     // ponto do mundo → tela (px) e escala (px por unidade); null atrás da câmera
@@ -140,7 +154,12 @@ export function bauhausScene(canvas, spec) {
     rollCam(C, vis.rot * 0.35);
     const ctx = S.ctx;
     ctx.lineJoin = 'round'; ctx.lineCap = 'butt'; ctx.lineWidth = 0.8;
-    spec.background(W);
+    const wk = wipe.track(W.env * 2 + (W.envSwap ? 1 : 0), t);   // a cor nova entra por uma forma (sem piscar a tela)
+    if (wk !== null) {
+      let [b0, f0] = ENV[wk >> 1]; if (wk & 1) [b0, f0] = [f0, b0];
+      W.bg = b0; W.fg = f0; spec.background(W);
+      ctx.save(); wipe.clip(S, t); W.bg = bg; W.fg = fg; spec.background(W); ctx.restore();
+    } else spec.background(W);
     W.n = 0;
     spec.items(W);
     const grav = (spec.gravity || 12) * (1 + vis.gravity), ground = spec.ground ? spec.ground(W) : 0;

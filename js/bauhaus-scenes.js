@@ -17,8 +17,17 @@
    60 quadros/s; destroy() cancela o laço e solta os ouvintes.                            */
 
 // ---------- paleta (3 tons sólidos por cor: luz, meio, sombra) ----------
-const HEX = { red: "#d3262c", blue: "#1d4f9e", yellow: "#f1b70e", black: "#151515", cream: "#ede6d6" };
-const NAMES = ["red", "blue", "yellow", "black", "cream"];
+// As cinco cores-base são as da gramática visual do estudo (pigmento, não tela: vermelho tijolo, azul
+// profundo, amarelo ocre, preto e creme). Depois delas, cores ALÉM DAS PRIMÁRIAS (Itten pede, e as
+// paletas terrosas de Albers): os 12 tons do círculo cromático e terras. Índices 0–4 continuam sendo as
+// cinco de sempre (é o que os knobs escolhem); 5+ são usados por quem precisa (Itten, Albers, Hartwig).
+const HEX = { red: "#b73528", blue: "#254b85", yellow: "#d9ad32", black: "#222222", cream: "#eee8d9",
+  laranja: "#c8662b", verde: "#3d7a4e", violeta: "#5d3e77", ocre: "#b8893a", terracota: "#9a4631", cinza: "#8b877d", areia: "#d9ccb0",
+  "amarelo-laranja": "#d58f2e", "vermelho-laranja": "#bf4a2b", "vermelho-violeta": "#8c2f52", "azul-violeta": "#3d3d7c", "azul-verde": "#2d6c72", "amarelo-verde": "#9aa03a" };
+const NAMES = ["red", "blue", "yellow", "black", "cream", "laranja", "verde", "violeta", "ocre", "terracota", "cinza", "areia",
+  "amarelo-laranja", "vermelho-laranja", "vermelho-violeta", "azul-violeta", "azul-verde", "amarelo-verde"];
+// o círculo de Itten (12 tons, do amarelo ao amarelo-esverdeado, no sentido do círculo)
+const WHEEL = [2, 12, 5, 13, 0, 14, 7, 15, 1, 16, 6, 17];
 const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const shade = (h, k) => { const [r, g, b] = rgb(h); const f = (c) => Math.round(k < 1 ? c * k : c + (255 - c) * (k - 1)); return `rgb(${f(r)},${f(g)},${f(b)})`; };
 const TONE = NAMES.map((n) => (n === "black" ? [shade(HEX[n], 1.25), shade(HEX[n], 1.1), shade(HEX[n], 1)] : [shade(HEX[n], 1), shade(HEX[n], 0.84), shade(HEX[n], 0.68)]));
@@ -29,6 +38,32 @@ const easeOut = (s) => 1 - Math.pow(1 - s, 3);
 const easeBack = (s) => 1 + 2.2 * Math.pow(s - 1, 3) + 1.2 * Math.pow(s - 1, 2); // passa um pouco e volta
 // cor de uma peça que nunca some no fundo
 const visibleOn = (c, bgName) => (NAMES[c] === bgName ? (bgName === "black" ? 4 : 3) : c);
+
+// ---------- troca de ambiente SEM piscar a tela inteira ----------
+// (Hinnerk Scheper: a cor organiza o espaço — "não piscar a tela inteira"; o estudo: evitar flashes de
+// tela inteira e cortes abruptos.) A cor nova entra por uma forma sólida que cresce em ~0,45 s:
+// círculo do centro, diagonal do canto (El Lissitzky) ou quadrado — alternando a cada troca.
+function makeWipe() {
+  let cur = null, from = null, t0 = -9, kind = 0, n = 0;
+  const DUR = 0.45;
+  return {
+    // chave do ambiente de agora → devolve a do ambiente anterior enquanto a troca acontece (ou null)
+    track(key, t) {
+      if (cur !== null && key !== cur) { from = cur; t0 = t; kind = n++ % 3; }
+      cur = key;
+      return from !== null && t - t0 < DUR ? from : null;
+    },
+    clip(S, t) {
+      const k = easeOut(clamp((t - t0) / DUR, 0, 1)), ctx = S.ctx, W = S.W, H = S.H;
+      ctx.beginPath();
+      if (kind === 0) ctx.arc(W * 0.5, H * 0.5, k * Math.hypot(W, H) * 0.55, 0, 6.2832);
+      else if (kind === 1) { const d = k * (W + H) * 1.02; ctx.moveTo(0, 0); ctx.lineTo(d, 0); ctx.lineTo(0, d); ctx.closePath(); }
+      else { const h = k * Math.max(W, H) * 0.52; ctx.rect(W / 2 - h, H / 2 - h, 2 * h, 2 * h); }
+      ctx.clip();
+    },
+    reset() { cur = null; from = null; },
+  };
+}
 
 // ---------- FM Engine 2.0 (opcional: sem o motor, as cenas são as originais) ----------
 const FM = () => (typeof window !== "undefined" ? window.CyclesFM : null);
@@ -308,6 +343,7 @@ export function createImpossibleCity(canvas) {
     else if (r < 0.4) { const b = newBuilding((R() < 0.5 ? -1 : 1) * (3 + R() * 3), z, R, false); if (b) { b.kind = 3; b.hang = 17 + R() * 5; } }
   }
   function reset() {
+    t0 = now(); // "começar de novo" também recomeça o caminho da câmera
     for (const b of B) { b.on = false; b.kind = 0; }
     for (const p of PC) p.on = false;
     camZ = 0; boost = 0; boostK = 2.4; envI = 0; envSwap = false; bend = 0; bendT = 0; camAmp = 0; camAmpT = 0; wave = 0; posS = 0; lastRisen = [];
@@ -505,6 +541,42 @@ export function createImpossibleCity(canvas) {
     else if (type === "chord") chord(v, c); else if (type === "perc") perc(v, c);
   }
 
+  // ---------- ambiente: céu, chão até o horizonte e as linhas das ruas ----------
+  const wipe = makeWipe();
+  function drawEnv(sky, ground, cxw) {
+    const ctx = S.ctx;
+    ctx.fillStyle = HEX[sky]; ctx.fillRect(0, 0, S.W, S.H);
+    // chão até o horizonte (sólido) e as linhas das ruas (profundidade)
+    ctx.fillStyle = HEX[ground];
+    if (!C.bend) {
+      toCam(C, cxw, 0, camZ + 400, BOXV, 0);
+      const hy = S.cy - (C.f * BOXV[1][0]) / Math.max(1, BOXV[2][0]);
+      ctx.fillRect(0, Math.max(0, hy), S.W, S.H - hy);
+    } else { // espaço dobrado: o chão é uma faixa que sobe (ou desce) com a distância
+      ctx.beginPath();
+      for (let i = 0; i <= 14; i++) { const zz = camZ + 0.6 + (i / 14) ** 2 * FAR * 1.3; toCam(C, cxw - 90, 0, zz, BOXV, 0); const z = Math.max(C.near, BOXV[2][0]); const sx = S.cx + (C.f * BOXV[0][0]) / z, sy = S.cy - (C.f * BOXV[1][0]) / z; if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); }
+      for (let i = 14; i >= 0; i--) { const zz = camZ + 0.6 + (i / 14) ** 2 * FAR * 1.3; toCam(C, cxw + 90, 0, zz, BOXV, 0); const z = Math.max(C.near, BOXV[2][0]); ctx.lineTo(S.cx + (C.f * BOXV[0][0]) / z, S.cy - (C.f * BOXV[1][0]) / z); }
+      ctx.closePath(); ctx.fill();
+    }
+    const lineCol = TONE[NAMES.indexOf(ground)][ground === "black" ? 0 : 2];
+    ctx.strokeStyle = lineCol; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (const lx of [-3.2, 3.2, -19, 19]) {
+      if (!C.bend) {
+        toCam(C, lx, 0, camZ + 1, BOXV, 0); toCam(C, lx, 0, camZ + FAR, BOXV, 1);
+        if (BOXV[2][0] > C.near) { ctx.moveTo(S.cx + C.f * BOXV[0][0] / BOXV[2][0], S.cy - C.f * BOXV[1][0] / BOXV[2][0]); ctx.lineTo(S.cx + C.f * BOXV[0][1] / BOXV[2][1], S.cy - C.f * BOXV[1][1] / BOXV[2][1]); }
+      } else for (let i = 0; i <= 10; i++) { const zz = camZ + 1 + (i / 10) ** 2 * (FAR - 1); toCam(C, lx, 0, zz, BOXV, 0); if (BOXV[2][0] < C.near) continue; const sx = S.cx + C.f * BOXV[0][0] / BOXV[2][0], sy = S.cy - C.f * BOXV[1][0] / BOXV[2][0]; if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); }
+    }
+    for (let k = Math.ceil((camZ + 1) / ROW); k * ROW < camZ + FAR; k++) {
+      if (k % 7 !== 3) continue; // as ruas transversais
+      for (const zz of [k * ROW - 1.6, k * ROW + 1.6]) {
+        toCam(C, -40, 0, zz, BOXV, 0); toCam(C, 40, 0, zz, BOXV, 1);
+        if (BOXV[2][0] > C.near && BOXV[2][1] > C.near) { ctx.moveTo(S.cx + C.f * BOXV[0][0] / BOXV[2][0], S.cy - C.f * BOXV[1][0] / BOXV[2][0]); ctx.lineTo(S.cx + C.f * BOXV[0][1] / BOXV[2][1], S.cy - C.f * BOXV[1][1] / BOXV[2][1]); }
+      }
+    }
+    ctx.stroke();
+  }
+
   // ---------- quadro ----------
   const order = [];
   const proj = () => null;
@@ -543,36 +615,11 @@ export function createImpossibleCity(canvas) {
     if (envSwap) [sky, ground] = [ground, sky];
     const ctx = S.ctx;
     ctx.lineJoin = "round"; ctx.lineWidth = 0.8;
-    ctx.fillStyle = HEX[sky]; ctx.fillRect(0, 0, S.W, S.H);
-    // chão até o horizonte (sólido) e as linhas das ruas (profundidade)
-    ctx.fillStyle = HEX[ground];
-    if (!C.bend) {
-      toCam(C, cxw, 0, camZ + 400, BOXV, 0);
-      const hy = S.cy - (C.f * BOXV[1][0]) / Math.max(1, BOXV[2][0]);
-      ctx.fillRect(0, Math.max(0, hy), S.W, S.H - hy);
-    } else { // espaço dobrado: o chão é uma faixa que sobe (ou desce) com a distância
-      ctx.beginPath();
-      for (let i = 0; i <= 14; i++) { const zz = camZ + 0.6 + (i / 14) ** 2 * FAR * 1.3; toCam(C, cxw - 90, 0, zz, BOXV, 0); const z = Math.max(C.near, BOXV[2][0]); const sx = S.cx + (C.f * BOXV[0][0]) / z, sy = S.cy - (C.f * BOXV[1][0]) / z; if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); }
-      for (let i = 14; i >= 0; i--) { const zz = camZ + 0.6 + (i / 14) ** 2 * FAR * 1.3; toCam(C, cxw + 90, 0, zz, BOXV, 0); const z = Math.max(C.near, BOXV[2][0]); ctx.lineTo(S.cx + (C.f * BOXV[0][0]) / z, S.cy - (C.f * BOXV[1][0]) / z); }
-      ctx.closePath(); ctx.fill();
-    }
-    const lineCol = TONE[NAMES.indexOf(ground)][ground === "black" ? 0 : 2];
-    ctx.strokeStyle = lineCol; ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    for (const lx of [-3.2, 3.2, -19, 19]) {
-      if (!C.bend) {
-        toCam(C, lx, 0, camZ + 1, BOXV, 0); toCam(C, lx, 0, camZ + FAR, BOXV, 1);
-        if (BOXV[2][0] > C.near) { ctx.moveTo(S.cx + C.f * BOXV[0][0] / BOXV[2][0], S.cy - C.f * BOXV[1][0] / BOXV[2][0]); ctx.lineTo(S.cx + C.f * BOXV[0][1] / BOXV[2][1], S.cy - C.f * BOXV[1][1] / BOXV[2][1]); }
-      } else for (let i = 0; i <= 10; i++) { const zz = camZ + 1 + (i / 10) ** 2 * (FAR - 1); toCam(C, lx, 0, zz, BOXV, 0); if (BOXV[2][0] < C.near) continue; const sx = S.cx + C.f * BOXV[0][0] / BOXV[2][0], sy = S.cy - C.f * BOXV[1][0] / BOXV[2][0]; if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); }
-    }
-    for (let k = Math.ceil((camZ + 1) / ROW); k * ROW < camZ + FAR; k++) {
-      if (k % 7 !== 3) continue; // as ruas transversais
-      for (const zz of [k * ROW - 1.6, k * ROW + 1.6]) {
-        toCam(C, -40, 0, zz, BOXV, 0); toCam(C, 40, 0, zz, BOXV, 1);
-        if (BOXV[2][0] > C.near && BOXV[2][1] > C.near) { ctx.moveTo(S.cx + C.f * BOXV[0][0] / BOXV[2][0], S.cy - C.f * BOXV[1][0] / BOXV[2][0]); ctx.lineTo(S.cx + C.f * BOXV[0][1] / BOXV[2][1], S.cy - C.f * BOXV[1][1] / BOXV[2][1]); }
-      }
-    }
-    ctx.stroke();
+    const fromKey = wipe.track(envI * 2 + (envSwap ? 1 : 0), t);
+    if (fromKey !== null) {
+      let [s0, g0] = ENV[fromKey >> 1]; if (fromKey & 1) [s0, g0] = [g0, s0];
+      drawEnv(s0, g0, cxw); ctx.save(); wipe.clip(S, t); drawEnv(sky, ground, cxw); ctx.restore();
+    } else drawEnv(sky, ground, cxw);
     ctx.lineWidth = 0.8;
     // do mais longe pro mais perto
     order.length = 0;
@@ -667,6 +714,8 @@ export function createImpossibleCity(canvas) {
         // DISTORTION: cada andar escorrega e gira um pouco mais (empilhamento impossível)
         const sk = skew * i * 0.32, rr = b.rot + (i % 2 ? 1 : -1) * skew * 0.45 * (i > 0);
         drawBox(S, C, bx + Math.cos(b.rot) * gap + sk, y + h / 2, b.z - Math.sin(b.rot) * gap, hw, h / 2, d / 2, rr, visibleOn(f.c, sky));
+        // Gropius (Dessau): janela em fita — uma faixa de vidro escuro em volta dos andares altos
+        if (h > 1.05 && dz < 46 && (i + b.n) % 2 === 0) drawBox(S, C, bx + Math.cos(b.rot) * gap + sk, y + h * 0.58, b.z - Math.sin(b.rot) * gap, hw * 1.025, h * 0.16, d / 2 * 1.025, rr, visibleOn(f.c === 3 ? 1 : 3, sky));
         y += h + b.gap * (i + 1 < b.n ? 0.6 : 0);
       }
       if (b.sphere >= 0 && b.kind === 0 && b.n > 0) drawSphere(S, C, bx + (halves === 2 ? (b.fl[0].w / 4 + sp * 0.35) * off : 0) + skew * b.n * 0.32, y + 0.45 * grow, b.z, 0.45 * Math.min(1, grow), visibleOn(b.sphere, sky));
@@ -726,6 +775,7 @@ export function createMagneticBallet(canvas) {
   let attract, repel, spin, spinK, orbit, orbitDir, orbitDirT, bgI, bgI2, bgMode, counts, t0 = now();
   let kickN, force, forceAmt, tension, decayK, stretch, stretchT, camAmp, camAmpT, und, formRot, figs, lastPiece;
   let stretchK = 0.3, bgT = -9, bgLife = 1e9, formT = -9, formLife = 1e9;
+  const wipeB = makeWipe();
 
   function spawn(x, y, z, frag) {
     const p = P.find((q) => !q.on);
@@ -741,6 +791,7 @@ export function createMagneticBallet(canvas) {
     return p;
   }
   function reset() {
+    t0 = now(); // "começar de novo" também recomeça o caminho da câmera
     for (const p of P) p.on = false;
     for (let i = 0; i < BASEN; i++) spawn();
     attract = 0; repel = 0; spin = 0; spinK = 1.2; orbit = Math.random() * 6.28; orbitDir = 1; orbitDirT = 1; bgI = 0; bgI2 = 1; bgMode = 0;
@@ -973,7 +1024,9 @@ export function createMagneticBallet(canvas) {
     C.f = ((Math.min(S.W, S.H) * 1.05) / persp) * (1 + vis.persp * 0.4);
     const bg = BGS[bgI][0], ctx = S.ctx;
     ctx.lineJoin = "round"; ctx.lineWidth = 0.8;
-    fieldBg(S, bgMode, HEX[bg], HEX[BGS[bgI2][0]]);
+    const fk = wipeB.track(bgI * 100 + bgI2 * 10 + bgMode, t);   // a cor nova entra por uma forma (sem piscar a tela)
+    if (fk !== null) { fieldBg(S, fk % 10, HEX[BGS[(fk / 100) | 0][0]], HEX[BGS[((fk / 10) | 0) % 10][0]]); ctx.save(); wipeB.clip(S, t); fieldBg(S, bgMode, HEX[bg], HEX[BGS[bgI2][0]]); ctx.restore(); }
+    else fieldBg(S, bgMode, HEX[bg], HEX[BGS[bgI2][0]]);
     // chão: um disco chapado (um tom abaixo do fundo) e as sombras das peças nele
     const bgIdx = NAMES.indexOf(bg), floorCol = bg === "black" ? TONE[bgIdx][0] : TONE[bgIdx][1], shadowCol = bg === "black" ? TONE[4][2] : TONE[bgIdx][2];
     ctx.fillStyle = floorCol;
@@ -1063,5 +1116,5 @@ export function createMagneticBallet(canvas) {
 
 // ---------- peças compartilhadas com as cenas novas (js/bauhaus-infinito.js) ----------
 // (só exporta o que já existe aqui; nada muda nas duas cenas deste arquivo)
-export { HEX, NAMES, TONE, COLOR, shade, clamp, now, easeOut, easeBack, visibleOn, FM, NEU, PR, st5, ANC, VIS, FIGS, MATS, pickC,
+export { WHEEL, makeWipe, HEX, NAMES, TONE, COLOR, shade, clamp, now, easeOut, easeBack, visibleOn, FM, NEU, PR, st5, ANC, VIS, FIGS, MATS, pickC,
   figProjector, fieldBg, createStage, makeCam, lookAt, toCam, BOXV, QX, QY, QZ, fillPoly, drawBox, drawSphere, depthOf, drawCylinder, drawCrystal, drawLine3 };

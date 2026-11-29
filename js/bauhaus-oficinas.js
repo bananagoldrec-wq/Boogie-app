@@ -1,12 +1,14 @@
 /* AS OFICINAS — experiências Bauhaus das sessões 9 a 16 (sobre o kit js/bauhaus-kit.js).
    Cada uma reage às 6 máquinas do Model:Cycles com os 6 knobs (COLOR, SHAPE, SWEEP, CONTOUR,
    DISTORTION, DECAY); hi-hat, figuras da PERC, a cor do ambiente na caixa, réplicas e LFO vêm do kit.
-   Só cores chapadas (vermelho, azul, amarelo, preto, creme), sem degradê.
+   Só cores chapadas, sem degradê nem neon: a paleta de pigmento do estudo (vermelho tijolo, azul
+   profundo, amarelo ocre, preto, creme) e, onde o autor pede, cores além das primárias — o círculo de
+   12 tons de Itten, as terras e ocres de Albers, a madeira natural do xadrez de Hartwig.
 
    09 BALLET TRIÁDICO (Oskar Schlemmer) · 10 PONTO E LINHA (Kandinsky) · 11 HOMENAGEM AO QUADRADO
    (Josef Albers) · 12 XADREZ (Josef Hartwig) · 13 BLOCOS (Alma Buscher) · 14 CÍRCULO CROMÁTICO
    (Johannes Itten) · 15 JOGO DE LUZES (Hirschfeld-Mack) · 16 CONSTELAÇÕES (Josef Albers). */
-import { bauhausScene, HEX, NAMES, TONE, clamp, easeOut, st5, ANC, MATS, pickC, lookAt, toCam, QQ, rollCam, elastic } from './bauhaus-kit.js';
+import { bauhausScene, HEX, NAMES, TONE, clamp, easeOut, st5, ANC, MATS, pickC, lookAt, toCam, QQ, rollCam, elastic, WHEEL } from './bauhaus-kit.js';
 
 const R = () => Math.random();
 const TAU = Math.PI * 2;
@@ -190,23 +192,24 @@ export function createTriadicBallet(canvas) {
         out[0] = d.x + X; out[1] = d.y + Y; out[2] = d.z + Z; return out;
       };
       const P = [0, 0, 0], c0 = W.col(d.c[0]), c1 = W.col(d.c[1]), c2 = W.col(d.c[2]), dk = W.col(3), ty = d.type;
-      // pernas
-      if (ty !== 3) for (const s of [-1, 1]) { pt(s * 0.13, 0.36, 0, P); W.box(P[0], P[1], P[2], 0.055 * Wd, 0.36 * H, 0.055 * Wd, -sp, 0, d.tilt * 0.5, dk); }
+      // pernas, e os pés apoiados no chão (Schlemmer: o corpo articulado tem apoio)
+      if (ty !== 3) for (const s of [-1, 1]) { pt(s * 0.13, 0.36, 0, P); W.box(P[0], P[1], P[2], 0.055 * Wd, 0.36 * H, 0.055 * Wd, -sp, 0, d.tilt * 0.5, dk); pt(s * 0.13, 0.025, 0.06, P); W.box(P[0], P[1], P[2], 0.075 * Wd, 0.025 * H, 0.13 * Wd, -sp, 0, 0, dk); }
+      const mask = (hy) => { pt(0, hy, 0.17, P); W.box(P[0], P[1], P[2], 0.12 * Wd, 0.03 * H, 0.025 * Wd, -sp, 0, 0, dk); };   // a máscara: uma viseira na frente da cabeça
       if (ty === 0) {                                   // disco
         pt(0, 1.15, 0, P); W.cyl(P[0], P[1], P[2], 0.26 * Wd, 0.36 * H, c0);
         if (!d.det) { pt(0, 0.86, 0, P); W.cyl(P[0], P[1], P[2], 0.85 * Wd * (1 + d.mag * 0.3), 0.03 * H, c1); }
         if (!d.det) { pt(0, 1.45, 0, P); W.box(P[0], P[1], P[2], 0.55 * Wd * (1 + art), 0.05 * H, 0.05 * Wd, -sp, 0, d.tilt, c2); }
-        pt(0, 1.85, 0, P); W.sphere(P[0], P[1], P[2], 0.2 * Math.min(H, Wd), c2);
+        pt(0, 1.85, 0, P); W.sphere(P[0], P[1], P[2], 0.2 * Math.min(H, Wd), c2); mask(1.86);
         if (!d.det) { pt(0, 2.1, 0, P); W.cyl(P[0], P[1], P[2], 0.32 * Wd, 0.03 * H, c1); }
       } else if (ty === 1) {                            // espiral
         for (let j = 0; j < 6; j++) { const a = j * 1.05; pt(Math.cos(a) * 0.25, 0.75 + j * 0.18, Math.sin(a) * 0.25, P); W.box(P[0], P[1], P[2], 0.12 * Wd, 0.07 * H, 0.12 * Wd, -sp - a, 0, 0, j % 2 ? c1 : c0); }
         if (!d.det) for (const s of [-1, 1]) { pt(s * 0.5 * (1 + art), 1.45, 0, P); W.crystal(P[0], P[1], P[2], 0.16 * H, sp, c2); }
-        pt(0, 1.95, 0, P); W.sphere(P[0], P[1], P[2], 0.18 * Math.min(H, Wd), c2);
+        pt(0, 1.95, 0, P); W.sphere(P[0], P[1], P[2], 0.18 * Math.min(H, Wd), c2); mask(1.96);
         if (!d.det) { pt(0, 2.28, 0, P); W.crystal(P[0], P[1], P[2], 0.14 * H, sp, c0); }
       } else if (ty === 2) {                            // esfera
         pt(0, 1.05, 0, P); W.sphere(P[0], P[1], P[2], 0.5 * Math.min(H, Wd) * (1 + d.mag * 0.2), c0);
         if (!d.det) { pt(0, 1.25, 0, P); W.box(P[0], P[1], P[2], 0.62 * Wd * (1 + art), 0.05 * H, 0.05 * Wd, -sp, 0, d.tilt, c2); }
-        pt(0, 1.8, 0, P); W.sphere(P[0], P[1], P[2], 0.2 * Math.min(H, Wd), c1);
+        pt(0, 1.8, 0, P); W.sphere(P[0], P[1], P[2], 0.2 * Math.min(H, Wd), c1); mask(1.81);
         if (!d.det) { pt(0, 2.02, 0, P); W.cyl(P[0], P[1], P[2], 0.26 * Wd, 0.03 * H, c2); }
       } else if (ty === 3) {                            // sino
         if (!d.det) { pt(0, 0.22, 0, P); W.cyl(P[0], P[1], P[2], 0.7 * Wd, 0.16 * H, c0); }
@@ -214,7 +217,7 @@ export function createTriadicBallet(canvas) {
         pt(0, 0.98, 0, P); W.cyl(P[0], P[1], P[2], 0.32 * Wd, 0.16 * H, c0);
         pt(0, 1.35, 0, P); W.cyl(P[0], P[1], P[2], 0.15 * Wd, 0.2 * H, dk);
         if (art > 0.05) for (const s of [-1, 1]) { pt(s * 0.45 * (1 + art), 1.3, 0, P); W.sphere(P[0], P[1], P[2], 0.1 * H, c2); }
-        pt(0, 1.75, 0, P); W.sphere(P[0], P[1], P[2], 0.2 * Math.min(H, Wd), c2);
+        pt(0, 1.75, 0, P); W.sphere(P[0], P[1], P[2], 0.2 * Math.min(H, Wd), c2); mask(1.76);
         if (!d.det) { pt(0, 2.08, 0, P); W.crystal(P[0], P[1], P[2], 0.16 * H, sp, c1); }
       } else {                                          // abstrato
         if (!d.det) { pt(0, 0.78, 0, P); W.box(P[0], P[1], P[2], 0.6 * Wd, 0.03 * H, 0.6 * Wd, -sp, 0.3, 0, c1); }
@@ -416,17 +419,32 @@ export function createPointLine(canvas) {
       const col = HEX[NAMES[W.col(e.c)]], sk = e.skew + vis.geom * 0.4, rot = e.rot;
       if (e.kind === 0) {
         if (!W.proj(x, y, z, P)) return;
+        // Kandinsky (Vários Círculos, Composição VIII): o círculo carrega um halo de outra cor
+        if (e.j1 > -0.3) { ctx.fillStyle = HEX[NAMES[W.col(e.c2)]]; ctx.beginPath(); ctx.ellipse(P[0], P[1], s * 0.68 * P[2] * (1 + sk * 0.6), s * 0.68 * P[2] / (1 + sk * 0.6), rot, 0, TAU); ctx.fill(); }
         ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(P[0], P[1], s * 0.5 * P[2] * (1 + sk * 0.6), s * 0.5 * P[2] / (1 + sk * 0.6), rot, 0, TAU); ctx.fill();
         if (s > 0.6) { ctx.fillStyle = HEX[NAMES[W.col(e.c2)]]; ctx.beginPath(); ctx.arc(P[0] + s * 0.08 * P[2], P[1] - s * 0.06 * P[2], s * 0.22 * P[2], 0, TAU); ctx.fill(); }
         return;
       }
-      if (e.kind === 3) { const L2 = s * 1.6 * e.asp, w = 0.07 + s * 0.04, cr = Math.cos(rot), sr = Math.sin(rot); W.line(x - cr * L2, y - sr * L2 + sk * e.j1, z, x + cr * L2, y + sr * L2 - sk * e.j1, z, w, col); return; }
+      if (e.kind === 3) {   // a linha em feixe (Kandinsky: tensão e direção): três retas finas paralelas
+        const L2 = s * 1.6 * e.asp, w = 0.03 + s * 0.015, cr = Math.cos(rot), sr = Math.sin(rot), gx = -sr * w * 2.6, gy = cr * w * 2.6;
+        for (let q = -1; q <= 1; q++) W.line(x - cr * L2 * (1 - Math.abs(q) * 0.15) + gx * q, y - sr * L2 + sk * e.j1 + gy * q, z, x + cr * L2 * (1 - Math.abs(q) * 0.15) + gx * q, y + sr * L2 - sk * e.j1 + gy * q, z, w, col);
+        return;
+      }
       let n;
       if (e.kind === 1) { n = 3; for (let i = 0; i < 3; i++) { const a = rot + i * TAU / 3 - Math.PI / 2; PX[i] = Math.cos(a) * s * 0.75 * e.asp; PY[i] = Math.sin(a) * s * 0.75; } }
       else if (e.kind === 2) { n = 4; for (let i = 0; i < 4; i++) { const a = rot + Math.PI / 4 + i * Math.PI / 2; PX[i] = Math.cos(a) * s * 0.6 * e.asp; PY[i] = Math.sin(a) * s * 0.6; } }
       else { n = 8; for (let i = 0; i < 7; i++) { const a = rot + (i / 6) * Math.PI; PX[i] = Math.cos(a) * s * 0.6 * e.asp; PY[i] = Math.sin(a) * s * 0.6; } PX[7] = 0; PY[7] = 0; }
       for (let i = 0; i < n; i++) { PX[i] += x + sk * PY[i] * (e.j1 > 0 ? 1 : -1) * 0.8; PY[i] += y + sk * e.j2 * 0.2 * (i % 2 ? 1 : -1); PZ[i] = z; }
       W.poly(PX, PY, PZ, n, col);
+      // quadrados grandes viram tabuleiro (Kandinsky: os quadriculados da Composição VIII)
+      if (e.kind === 2 && s > 0.75) {
+        const c2 = HEX[NAMES[W.col(e.c2)]], q = s * 0.3, cr = Math.cos(rot), sr = Math.sin(rot);
+        for (const [u, v] of [[-1, 1], [1, -1]]) {
+          const cx = x + (u * cr - v * sr) * q * e.asp, cy = y + (u * sr + v * cr) * q;
+          for (let i = 0; i < 4; i++) { const a = rot + Math.PI / 4 + i * Math.PI / 2; PX[i] = cx + Math.cos(a) * q * 0.7 * e.asp; PY[i] = cy + Math.sin(a) * q * 0.7; PZ[i] = z - 0.01; }
+          W.poly(PX, PY, PZ, 4, c2);
+        }
+      }
     },
     state() {
       const on = E.filter((e) => e.on);
@@ -453,7 +471,9 @@ export function createPointLine(canvas) {
 // =====================================================================================
 export function createAlbersSquare(canvas) {
   const NV = 24, MAXL = 64, S0 = 9;
-  const PALS = [[2, 0, 4, 1], [0, 2, 1, 4], [1, 4, 2, 3], [4, 2, 0, 3], [3, 0, 2, 4]];
+  // as paletas da série de Albers: tons vizinhos que se transformam um ao lado do outro (amarelos e
+  // ocres, terras, cinzas, verdes, azuis) — cores além das primárias, sempre chapadas
+  const PALS = [[2, 12, 5, 8], [11, 8, 9, 3], [10, 4, 11, 3], [17, 6, 2, 11], [1, 16, 15, 4]];
   const LV = Array.from({ length: MAXL }, () => ({ j: -9999, c: 0, n: 4, rot: 0, h: 1, skew: 0, pT: -9, pA: 0, mt: -9, nn: 4, nc: 0, wT: -9, pc: 0, revT: 1e9, gone: false, goneT: -9, s1: 0, s2: 0 }));
   let Lf = 0, LfT = 0, LfV = 0, kD = 12, zD = 1, spin = 0, spinV = 0, spinK = 1, twist = 0, twistT = 0, twK = 0.15, camAmp = 0, camAmpT = 0, wob = 0;
   let pal = 0, mat = null, shapeN = 4, offA = Math.PI / 2, offAT = Math.PI / 2, offSpin = 0, ratio = 0.8, ratioT = 0.8, sh = 1, shT = 1, gap = 0, gapK = 1.1, inv = 0, invT = 0, holdT = -9, holdLife = 1e9, hDist = 0;
@@ -511,7 +531,7 @@ export function createAlbersSquare(canvas) {
     chord(W, v, c) {
       const t = W.t, f = st5(c.color), cfg = st5(c.shape);
       W.counts.recolors++; mat = null;
-      const NEXT = f === 0 ? PALS[(pal = (pal + 1) % PALS.length)] : f === 1 ? [0, 4, 0, 4] : f === 2 ? [0, 2, 4, 2] : f === 3 ? [1, 3, 4, 1] : [0, 1, 2, 3, 4];
+      const NEXT = f === 0 ? PALS[(pal = (pal + 1) % PALS.length)] : f === 1 ? [0, 11, 0, 11] : f === 2 ? [13, 5, 12, 2] : f === 3 ? [15, 1, 16, 10] : [8, 5, 0, 9, 3];
       holdT = t; holdLife = ANC(c.decay, [0.8, 2, 6, 16, 1e9]);
       const wd = ANC(c.decay, [0.006, 0.018, 0.035, 0.06, 0.1]);   // DECAY: a onda de cor passa num estalo → devagar
       for (let i = 0; i < NV; i++) { const o = lv(a0 + i); o.pc = o.c; o.nc = NEXT[((o.j % NEXT.length) + NEXT.length) % NEXT.length]; o.wT = t + (NV - i) * wd; o.revT = holdLife < 1e8 ? t + holdLife + (NV - i) * wd : 1e9; }
@@ -616,7 +636,8 @@ export function createAlbersSquare(canvas) {
 // =====================================================================================
 export function createBauhausChess(canvas) {
   const TS = 2, COLS = 8, MAXP = 44;
-  const PAIRS = [[4, 3], [4, 3], [0, 1], [2, 3], [0, 4], [1, 2]];
+  // Hartwig: madeira natural e madeira tingida (areia/ocre e preto), depois as cores da escola
+  const PAIRS = [[11, 3], [8, 3], [0, 1], [2, 3], [0, 4], [1, 2]];
   const PC = Array.from({ length: MAXP }, () => ({ on: false, side: 0, type: 0, col: 0, row: 0, x: 0, z: 0, fx: 0, fz: 0, tx: 0, tz: 0, mvT: -9, dur: 0.4, hopA: 0, el: 0, y: 0, life: 1e9, born: 0, dieT: -9, lean: 0, leanT: 0, h: 1, hT: 1, w: 1, wT: 1, art: 0, rot: 0, rv: 0, c: [4, 3], t0: -9, cap: false, vx: 0, vy: 0, vz: 0, s1: 0 }));
   let camZ = 0, boost = 0, camA = 0, camAV = 0, camAK = 1, camAmp = 0, camAmpT = 0, ampK = 0.15, bend = 0, bendT = 0, wob = 0, warp = 0, warpK = 0.3, swap = 0, swapT = 0, mvDur = 0.4, pair = 0, artK = 1.1;
   const cellX = (col) => (col + 0.5) * TS, cellZ = (row) => (row + 0.5) * TS;
@@ -931,10 +952,10 @@ export function createBuildingBlocks(canvas) {
       lx += (q.skew + q.lean + vis.geom * 0.3) * ly * 0.3;
       const yaw = (q.cur ? spinA : q.yaw) + (wob > 0.01 ? wob * 0.05 * Math.sin(t * 19 + it.a) : 0), cs = Math.cos(yaw), sn = Math.sin(yaw);
       const wx = q.x + (lx * cs + lz * sn) * sc + dx, wz = q.z + (-lx * sn + lz * cs) * sc + dz, wy = ly * sc + dy, ci = W.col(b.c), mg = 1 + Math.abs(vis.magnet) * 0.2;
-      const hw = b.hw * sc * mg, hh = b.hh * sc * ys, hd = b.hd * sc * mg, rot = -yaw + b.rot;
+      const J = 0.93, hw = b.hw * sc * mg * J, hh = b.hh * sc * ys * J, hd = b.hd * sc * mg * J, rot = -yaw + b.rot;   // J: os encaixes ficam visíveis (Buscher)
       if (hw < 0.01) return;
       if (b.type === 1) W.cyl(wx, wy, wz, Math.max(hw, hd), hh, ci);
-      else if (b.type === 2) W.box(wx, wy, wz, hw * 0.72, hh * 0.72, hd, rot, 0, Math.PI / 4, ci);
+      else if (b.type === 2) W.prism(wx, wy, wz, hw, hh, hd, rot, ci);   // vela, telhado, rampa: prisma triangular
       else if (b.type === 3) { W.box(wx - Math.cos(rot) * hw * 0.75, wy - hh * 0.2, wz + Math.sin(rot) * hw * 0.75, hw * 0.25, hh * 0.8, hd, rot, 0, 0, ci); W.box(wx + Math.cos(rot) * hw * 0.75, wy - hh * 0.2, wz - Math.sin(rot) * hw * 0.75, hw * 0.25, hh * 0.8, hd, rot, 0, 0, ci); W.box(wx, wy + hh * 0.75, wz, hw, hh * 0.25, hd, rot, 0, 0, ci); }
       else if (b.type === 4) W.sphere(wx, wy, wz, Math.max(hw, hh), ci);
       else W.box(wx, wy, wz, hw, hh, hd, rot, 0, 0, ci);
@@ -965,13 +986,13 @@ export function createColorCircle(canvas) {
   const FAR = Array.from({ length: NF * NS }, () => ({ c: 0 }));
   const WV = Array.from({ length: 6 }, () => ({ on: false, t0: 0, type: 0, A: 1, el: 0, k: 1, mat: null, form: 0, ang: 0 }));
   let spinV = 0, spinK = 1, ringA = new Float32Array(NR + NF), tilt = 0, tiltT = 0, tK = 0.15, camAmp = 0, camAmpT = 0, wob = 0, twist = 0, twistT = 0, inv = 0, invT = 0, gap = 0, gapK = 1.1, hMul = 1, hMulT = 1, wMul = 1, wMulT = 1, holdT = -9, holdLife = 1e9, contrast = 0, orbit = 0;
-  const HUE = [2, 0, 1, 2, 0, 1, 4, 2, 0, 1, 3, 0];
+  // os contrastes de Itten com o círculo de 12 tons (cores além das primárias, chapadas)
   function contrastColor(k, ring, s) {
-    if (k === 1) return (s + ring) % 2 ? 4 : 3;
-    if (k === 2) return s < NS / 2 ? (s % 2 ? 0 : 2) : (s % 2 ? 1 : 3);
-    if (k === 3) return ((s + (ring % 2 ? NS / 2 : 0)) % NS) < NS / 2 ? (ring % 2 ? 0 : 1) : (ring % 2 ? 1 : 0);
-    if (k === 4) return (s * 7 + ring * 3) % 6 === 0 ? [0, 1, 2][(s + ring) % 3] : 4;
-    return HUE[(s + ring) % NS];
+    if (k === 1) return ring % 3 === 2 ? 10 : (s + ring) % 2 ? 4 : 3;                                   // claro-escuro (e o cinza)
+    if (k === 2) return s < NS / 2 ? [2, 12, 5, 13, 0][(s + ring) % 5] : [15, 1, 16, 6, 7][(s + ring) % 5]; // quente-frio
+    if (k === 3) return WHEEL[(s + (ring % 2 ? 6 : 0)) % 12];                                             // complementares lado a lado
+    if (k === 4) { const g = ring % 3; return g === 0 ? (s % 4 === 0 ? 2 : 7) : g === 1 ? (s % 3 === 0 ? 5 : 1) : (s % 2 ? 0 : 6); } // extensão (Goethe)
+    return WHEEL[(s + ring) % 12];                                                                        // de matiz: o círculo inteiro
   }
   const ringR = (i) => R0 + i * RW * wMul + i * gap * 0.35;
   const spec = {
@@ -1107,7 +1128,7 @@ export function createColorCircle(canvas) {
 // SNARE as formas se estilhaçam
 // =====================================================================================
 export function createLightPlay(canvas) {
-  const MAXS = 34, ZS = 26, SH = 16, LAMPX = 4, LAMPZ = [10, 13, 16, 19, 22];
+  const MAXS = 34, ZS = 26, SH = 16, LAMPX = 4, LAMPZ = [12, 16, 20], LY = 1.1;
   const SHP = Array.from({ length: MAXS }, () => ({ on: false, bT: -9, kind: 0, x: 0, y: 0, hx: 0, hy: 0, s: 1, sT: 1, asp: 1, c: 0, mv: 0, ph: 0, sp: 1, t0: -9, el: 0, life: 1e9, born: 0, dieT: -9, rot: 0, rv: 0, skew: 0, lx: 0, lz: 0, tx: 0, ty: 0, fw: 0, fwT: 0, dz: 0, dzT: 0, jT: -9, jA: 0, s1: 0 }));
   let camX = 0, boost = 0, orb = 0, orbV = 0, orbK = 1, curve = 0, curveT = 0, cK = 0.15, camAmp = 0, camAmpT = 0, wob = 0, holdT = -9, holdLife = 1e9, mirror = 0, mirrorT = 0, sMul = 1, sMulT = 1;
   const PX = new Float32Array(8), PY = new Float32Array(8), PZ = new Float32Array(8), P = [0, 0, 0];
@@ -1166,7 +1187,7 @@ export function createLightPlay(canvas) {
       for (let i = 0; i < n; i++) { const e = list.splice((R() * list.length) | 0, 1)[0]; e.dieT = t; W.counts.shattered++; W.shards(e.x, e.y, screenZ(e.x) - 0.3, e.c, 6 + Math.round(4 * v), dir === 2 ? 2 : dir, force, Math.sign(e.x - camX || 1), 1, 0.2); }
       if (c.dist > 0.05) for (const q of visible()) q.skew = Math.max(q.skew, c.dist * (0.6 + R() * 0.6));
     },
-    hatFrom(W, i) { const lx = Math.round((camX + (R() - 0.5) * 20) / LAMPX) * LAMPX, lz = LAMPZ[(R() * LAMPZ.length) | 0]; const l = visible(); return { x: lx, y: 0.8, z: lz, c: l.length ? l[(R() * l.length) | 0].c : 2 }; },
+    hatFrom(W, i) { const lx = Math.round((camX + (R() - 0.5) * 20) / LAMPX) * LAMPX, lz = LAMPZ[(R() * LAMPZ.length) | 0]; const l = visible(); return { x: lx, y: LY, z: lz, c: l.length ? l[(R() * l.length) | 0].c : 2 }; },
     percAt: () => ({ x: camX + (R() - 0.5) * 16, y: 0, z: ZS - 3 - R() * 3, dir: R() < 0.5 ? -1 : 1, vz: 0 }),
     axis: () => ({ x: camX, y: 6 }),
     update(W, dt, t) {
@@ -1211,7 +1232,11 @@ export function createLightPlay(canvas) {
     },
     draw(W, it) {
       const t = W.t, vis = W.vis;
-      if (it.k === 3) { W.cyl(it.o.x, 0.25, it.o.z, 0.35, 0.25, W.col(3)); return; }
+      if (it.k === 3) {   // a lâmpada (Wagenfeld: esfera, haste e base — sem brilho, só formas sólidas)
+        const lx = it.o.x, lz = it.o.z;
+        W.cyl(lx, 0.035, lz, 0.34, 0.035, W.col(3)); W.box(lx, 0.55, lz, 0.035, 0.5, 0.035, 0, 0, 0, W.col(3)); W.sphere(lx, LY, lz, 0.27, W.col(4));
+        return;
+      }
       const e = it.o;
       let k = e.t0 > 0 ? elastic(clamp((t - e.t0) / 0.45, 0, 1), e.el) : 1;
       if (e.dieT > 0) k *= Math.max(0, 1 - (t - e.dieT) / 0.5);
@@ -1225,7 +1250,7 @@ export function createLightPlay(canvas) {
       if (it.k === 2) {   // o feixe: triângulo sólido da lâmpada até a forma — acende no golpe e se apaga
         if (e.dieT > 0) return;
         const fl = t - e.bT, on = fl < 0.9 ? 1 - fl / 0.9 : 0.1;
-        const bw = s * 0.55 * on; PX[0] = e.lx; PY[0] = 0.55; PZ[0] = e.lz; PX[1] = x - bw; PY[1] = y; PZ[1] = z + 0.02; PX[2] = x + bw; PY[2] = y; PZ[2] = z + 0.02;
+        const bw = s * 0.55 * on; PX[0] = e.lx; PY[0] = LY; PZ[0] = e.lz; PX[1] = x - bw; PY[1] = y; PZ[1] = z + 0.02; PX[2] = x + bw; PY[2] = y; PZ[2] = z + 0.02;
         W.poly(PX, PY, PZ, 3, TONE[ci][ci === 3 ? 0 : 2]);
         return;
       }
@@ -1274,7 +1299,7 @@ export function createConstellations(canvas) {
   const ST = Array.from({ length: MAXS }, () => ({ on: false, x: 0, y: 0, z: 0, hx: 0, hy: 0, type: 0, yaw: 0, pitch: 0, rv: 0, s: 1, sT: 1, c: 4, t0: -9, dd: 1, el: 0, life: 1e9, born: 0, dieT: -9, jit: 0, inv: 0, invT: 0, art: 0, tx: 0, ty: 0, fw: 0, fwT: 0, pT: -9, pA: 0, s1: 0, ox: 0, oxT: 0 }));
   const J = Array.from({ length: MAXS }, () => new Float32Array(48));
   let camZ = 0, boost = 0, layerNext = 1, spinV = 0, spinK = 1, pitchT = 0, pitch = 0, pK = 0.15, camAmp = 0, camAmpT = 0, wob = 0, spawnI = 0, holdT = -9, holdLife = 1e9, sMul = 1, sMulT = 1, sync = 0;
-  const V0 = [0, 0, 0], V1 = [0, 0, 0];
+  const V0 = [0, 0, 0], V1 = [0, 0, 0], Q0 = [0, 0, 0], Q1 = [0, 0, 0];
   function add(W, type, x, y, z, c, size, t0, el, life) {
     const i = ST.findIndex((q) => !q.on); if (i < 0) return null;
     const s = ST[i];
@@ -1383,14 +1408,19 @@ export function createConstellations(canvas) {
         const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
         out[0] = s.x + x1 * k * el * mg + wb; out[1] = s.y + y1 * k * el; out[2] = s.z + z2 * k * el; return out;
       };
-      const ci = s.c < 0 ? W.col(NAMES.indexOf(W.fg)) : W.col(s.c), col = HEX[NAMES[ci]], w = 0.036 * k;
+      // linhas gravadas (as Constelações de Albers eram gravadas em placa): espessura quase constante
+      const ci = s.c < 0 ? W.col(NAMES.indexOf(W.fg)) : W.col(s.c), col = HEX[NAMES[ci]], ctx = W.S.ctx;
+      if (!W.proj(s.x, s.y, s.z, Q0)) return;
+      ctx.strokeStyle = col; ctx.lineWidth = clamp(Q0[2] * 0.028 * k, 1.3, 3.4); ctx.lineCap = 'square'; ctx.beginPath();
       for (let e = 0; e < ne; e++) {
         if (e >= shown || e < gone) continue;
         const f = Math.min(1, shown - e), [a, b] = T.e[e];
         tf(T.v[a], a, V0); tf(T.v[b], b, V1);
         if (art > 0.01) { const mx = (V0[0] + V1[0]) / 2 - s.x, my = (V0[1] + V1[1]) / 2 - s.y, mz = (V0[2] + V1[2]) / 2 - s.z; V0[0] += mx * art; V0[1] += my * art; V0[2] += mz * art; V1[0] += mx * art; V1[1] += my * art; V1[2] += mz * art; }
-        W.line(V0[0], V0[1], V0[2], V0[0] + (V1[0] - V0[0]) * f, V0[1] + (V1[1] - V0[1]) * f, V0[2] + (V1[2] - V0[2]) * f, w, col);
+        if (!W.proj(V0[0], V0[1], V0[2], Q0) || !W.proj(V0[0] + (V1[0] - V0[0]) * f, V0[1] + (V1[1] - V0[1]) * f, V0[2] + (V1[2] - V0[2]) * f, Q1)) continue;
+        ctx.moveTo(Q0[0], Q0[1]); ctx.lineTo(Q1[0], Q1[1]);
       }
+      ctx.stroke(); ctx.lineCap = 'butt';
     },
     state() { const on = ST.filter((s) => s.on); return { structures: on.length, types: on.reduce((a, s) => { a[s.type] = (a[s.type] || 0) + 1; return a; }, {}), inverted: on.filter((s) => s.inv > 0.5).length, spin: +spinV.toFixed(2), pitch: +pitch.toFixed(2), sMul: +sMul.toFixed(2), forming: on.filter((s) => s.fw > 0.5).length, camZ: +camZ.toFixed(1) }; },
     count: () => ST.reduce((n, s) => n + (s.on ? 1 : 0), 0),

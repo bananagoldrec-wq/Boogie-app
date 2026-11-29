@@ -13,7 +13,7 @@
    de portais que nunca acaba, um tecido que se tece até o horizonte, uma escultura cinética
    repetida num campo sem fim. Tudo pré-alocado; só desenha a aba aberta; destroy() solta tudo. */
 import {
-  HEX, NAMES, TONE, shade, clamp, now, easeOut, easeBack, visibleOn, NEU, PR, st5, ANC, VIS, FIGS, MATS, pickC,
+  HEX, NAMES, TONE, shade, clamp, now, easeOut, easeBack, visibleOn, NEU, PR, st5, ANC, VIS, FIGS, MATS, pickC, makeWipe,
   figProjector, createStage, makeCam, lookAt, toCam, QX, QY, QZ, fillPoly, drawBox, drawSphere, depthOf, drawCylinder, drawCrystal, drawLine3,
 } from './bauhaus-scenes.js';
 
@@ -183,6 +183,7 @@ export function createPortalTunnel(canvas) {
   let roll = 0, rollT = 0, rollV = 0, rollVK = 0.8, bend = 0, bendT = 0, bendK = 0.15, orb = 0, orbT = 0, sway = 0;
   let wave = 0, waveK = 0.5, gapK = 1.1, nestLife = 1e9, dolly = 0, dollyK = 2.2, rollE = 5, posS = 0, envI = 0, envSwap = false, envT = -9, envLife = 1e9;
   let counts, figs, lastBuilt = null, fixK = 1.6, lfoHue = 0, lfoMag = 0, lfoArt = 0; // LFO: cor, magnetismo, articulação
+  const wipe = makeWipe();
   const focus = { x: 0, y: 0, r: 0, W: 1, H: 1 };                  // o disco do fim do túnel na tela (px)
   let t0 = now();
 
@@ -474,22 +475,35 @@ export function createPortalTunnel(canvas) {
     C.bend = 0;
     const ctx = S.ctx;
     ctx.lineJoin = "round"; ctx.lineWidth = 0.8;
-    ctx.fillStyle = HEX[bg]; ctx.fillRect(0, 0, S.W, S.H);
-    // o disco do fim do túnel (visto através de todos os portais)
-    toCam(C, pathX(camZ + 600), AY + 4, camZ + 600, QQ, 0);
-    focus.W = S.W; focus.H = S.H;
-    if (QZ[0] > 1) {
-      focus.x = S.cx + (C.f * QX[0]) / QZ[0]; focus.y = S.cy - (C.f * QY[0]) / QZ[0]; focus.r = (C.f * 80) / QZ[0];
-      ctx.fillStyle = HEX[visibleOn(NAMES.indexOf(sun), bg) === NAMES.indexOf(sun) ? sun : "cream"]; ctx.beginPath(); ctx.arc(focus.x, focus.y, focus.r, 0, 6.2832); ctx.fill();
-    }
-    quad(S, C, cxw - 300, 0, camZ - 2, cxw + 300, 0, camZ - 2, cxw + 300, 0, camZ + 700, cxw - 300, 0, camZ + 700, HEX[floor]);
-    // linhas do chão: a soleira de cada portal e dois trilhos (profundidade)
-    const fi = NAMES.indexOf(floor), lineCol = TONE[fi][floor === "black" ? 0 : 2];
-    for (const g of G) if (g.on && g.z - camZ > 0.5) { const px = pathX(g.z) + g.ox; drawLine3(S, C, px - 9, 0, g.z, px + 9, 0, g.z, 0.06, lineCol); }
-    for (const rx of [-2.2, 2.2]) {
-      for (let i = 0; i < 10; i++) { const zz = camZ + 1 + (i / 9) ** 2 * (FAR - 1); toCam(C, pathX(zz) + rx, 0, zz, PL, i); }
-      polyline(S, C, 10, lineCol, 1.4);
-    }
+    const drawEnv = (bg, floor, sun) => {
+      ctx.fillStyle = HEX[bg]; ctx.fillRect(0, 0, S.W, S.H);
+      // o disco do fim do túnel (visto através de todos os portais)
+      toCam(C, pathX(camZ + 600), AY + 4, camZ + 600, QQ, 0);
+      focus.W = S.W; focus.H = S.H;
+      if (QZ[0] > 1) {
+        focus.x = S.cx + (C.f * QX[0]) / QZ[0]; focus.y = S.cy - (C.f * QY[0]) / QZ[0]; focus.r = (C.f * 80) / QZ[0];
+        ctx.fillStyle = HEX[visibleOn(NAMES.indexOf(sun), bg) === NAMES.indexOf(sun) ? sun : "cream"]; ctx.beginPath(); ctx.arc(focus.x, focus.y, focus.r, 0, 6.2832); ctx.fill();
+      }
+      quad(S, C, cxw - 300, 0, camZ - 2, cxw + 300, 0, camZ - 2, cxw + 300, 0, camZ + 700, cxw - 300, 0, camZ + 700, HEX[floor]);
+      // linhas do chão: a soleira de cada portal e dois trilhos (profundidade)
+      const fi = NAMES.indexOf(floor), lineCol = TONE[fi][floor === "black" ? 0 : 2];
+      for (const g of G) if (g.on && g.z - camZ > 0.5) { const px = pathX(g.z) + g.ox; drawLine3(S, C, px - 9, 0, g.z, px + 9, 0, g.z, 0.06, lineCol); }
+      for (const rx of [-2.2, 2.2]) {
+        for (let i = 0; i < 10; i++) { const zz = camZ + 1 + (i / 9) ** 2 * (FAR - 1); toCam(C, pathX(zz) + rx, 0, zz, PL, i); }
+        polyline(S, C, 10, lineCol, 1.4);
+      }
+      // postes à beira do caminho (Night Driver: a profundidade marcada por postes que se renovam)
+      ctx.strokeStyle = TONE[fi === 3 ? 4 : 3][fi === 3 ? 1 : 0]; ctx.lineWidth = 2; ctx.beginPath();   // um traço só pra todos os postes
+      for (let z = Math.ceil((camZ + 1.5) / 3) * 3; z < camZ + FAR * 0.8; z += 3) for (const sx of [-5.6, 5.6]) {
+        const px = pathX(z) + sx; toCam(C, px, 0, z, PL, 0); toCam(C, px, 1.3, z, PL, 1);
+        if (PL[2][0] < C.near || PL[2][1] < C.near) continue;
+        ctx.moveTo(S.cx + (C.f * PL[0][0]) / PL[2][0], S.cy - (C.f * PL[1][0]) / PL[2][0]); ctx.lineTo(S.cx + (C.f * PL[0][1]) / PL[2][1], S.cy - (C.f * PL[1][1]) / PL[2][1]);
+      }
+      ctx.stroke(); ctx.lineWidth = 0.8;
+    };
+    const fk = wipe.track(envI * 2 + (envSwap ? 1 : 0), t);   // a cor nova entra por uma forma (sem piscar a tela)
+    if (fk !== null) { let [b0, f0, s0] = ENV[fk >> 1]; if (fk & 1) [b0, f0] = [f0, b0]; drawEnv(b0, f0, s0); ctx.save(); wipe.clip(S, t); drawEnv(bg, floor, sun); ctx.restore(); }
+    else drawEnv(bg, floor, sun);
     // do mais longe pro mais perto
     ord.length = 0;
     for (let i = 0; i < MAXG; i++) if (G[i].on) { ord.push(i); dep[i] = G[i].z - camZ; }
@@ -581,7 +595,8 @@ export function createInfiniteLoom(canvas) {
   let camZ = 0, fellK = 0, stripeI = 0, shiftAcc = 0, baseSt = 0, warpI = 0;
   let waveA = 0, waveK = 1, waveW = 3, waveDir = 0, bend = 0, bendT = 0, bendK = 0.15, camAmp = 0, camAmpT = 0, wrinkle = 0, roll = 0, rollT = 0;
   let envI = 0, envSwap = false, envT = -9, envLife = 1e9, gapK = 1.1, shT = -9, shDir = 1, shC = 0, shArc = 0, shZ = 0, shDur = 0.36, beatT = -9, beatA = 0;
-  let posS = 0, TT = 0, counts, figs, lfoHue = 0, lfoMag = 0, lfoArt = 0, lfoGeo = 0;
+  let posS = 0, TT = 0, counts, figs, lfoHue = 0, lfoMag = 0, lfoArt = 0, lfoGeo = 0, selv = "#222";
+  const wipe = makeWipe();
   const focus = { x: 0, y: 0, r: 0, W: 1, H: 1 };                  // o ponto de fuga do tecido na tela (px)
   let t0 = now();
 
@@ -769,6 +784,8 @@ export function createInfiniteLoom(canvas) {
     const z0 = r.z - ROW / 2 + 0.02 + gz, z1 = r.z + ROW / 2 - 0.02 - gz, sk = (r.skew + lfoGeo) * 0.1, front = dz < 16;
     // a base da fileira (o que aparece entre os fios)
     quad(S, C, XL + r.ox, y + surfX(XL), z0 + sk * XL, XR + r.ox, y + surfX(XR), z0 + sk * XR, XR + r.ox, y + surfX(XR), z1 + sk * XR, XL + r.ox, y + surfX(XL), z1 + sk * XL, baseCol);
+    // a ourela: a borda firme do tecido, dos dois lados (Stölzl: repetição com contraste)
+    for (const [xa, xb] of [[XL - 0.42, XL], [XR, XR + 0.42]]) quad(S, C, xa + r.ox, y + TOPH + surfX(xa), z0 - 0.04 + sk * xa, xb + r.ox, y + TOPH + surfX(xb), z0 - 0.04 + sk * xb, xb + r.ox, y + TOPH + surfX(xb), z1 + 0.04 + sk * xb, xa + r.ox, y + TOPH + surfX(xa), z1 + 0.04 + sk * xa, selv);
     const dying = r.dieT > 0 ? t - r.dieT : -1, yt = y + TOPH;
     let i = 0;
     while (i < NX) {
@@ -822,10 +839,13 @@ export function createInfiniteLoom(canvas) {
     C.bend = Math.abs(bend) > 0.01 ? bend * 0.6 : 0;
     const ctx = S.ctx;
     ctx.lineJoin = "round"; ctx.lineWidth = 0.8;
-    ctx.fillStyle = HEX[bg]; ctx.fillRect(0, 0, S.W, S.H);
     const bi = NAMES.indexOf(bg), baseCol = TONE[NAMES.indexOf(base)][base === "black" ? 1 : 2];
-    // o chão lá embaixo (faixa sólida no tom do fundo) dá o horizonte
-    quad(S, C, -300, -1.2, camZ - 2, 300, -1.2, camZ - 2, 300, -1.2, camZ + 600, -300, -1.2, camZ + 600, TONE[bi][bg === "black" ? 0 : 1]);
+    // fundo e o chão lá embaixo (faixa sólida no tom do fundo) dá o horizonte
+    const drawEnv = (bgN) => { const b = NAMES.indexOf(bgN); ctx.fillStyle = HEX[bgN]; ctx.fillRect(0, 0, S.W, S.H); quad(S, C, -300, -1.2, camZ - 2, 300, -1.2, camZ - 2, 300, -1.2, camZ + 600, -300, -1.2, camZ + 600, TONE[b][bgN === "black" ? 0 : 1]); };
+    const fk = wipe.track(envI * 2 + (envSwap ? 1 : 0), t);   // a cor nova entra por uma forma (sem piscar a tela)
+    if (fk !== null) { let [b0, s0] = ENV[fk >> 1]; if (fk & 1) [b0, s0] = [s0, b0]; drawEnv(b0); ctx.save(); wipe.clip(S, t); drawEnv(bg); ctx.restore(); }
+    else drawEnv(bg);
+    selv = bg === "black" ? TONE[4][1] : TONE[3][0];
     // ponto de fuga (onde os fios do urdume somem): dali nasce a janela pro outro mundo
     focus.W = S.W; focus.H = S.H;
     toCam(C, 0, 0.5, camZ + 400, QQ, 0);
@@ -942,6 +962,7 @@ export function createLightModulator(canvas) {
   let orbA = 0, orbV = 0, camPull = 0, camAmp = 0, camAmpT = 0, wob = 0, gap = 0, gapK = 1.1;
   let form = 0, formT0 = -9, scaleCfg = 0, scK = 0, lag = 0.35, lagT = 0.35, invT = 0, mult = 0, multT = 0, formLife = 1e9, chordT = -9, cskew = 0;
   let envI = 0, envSwap = false, envT = -9, envLife = 1e9, ringT = -9, ringA = 0, posS = 0, nPT = 0, counts, figs, lfoHue = 0, lfoMag = 0, lfoArt = 0, lfoGeo = 0;
+  const wipe = makeWipe();
   let t0 = now();
 
   function formPos(f, i, sp, out) {
@@ -1167,6 +1188,8 @@ export function createLightModulator(canvas) {
         m.wx = wx; m.wy = wy; m.wz = wz;
       }
       const yy = Y(wy), yaw = -ang + (main && m.det ? m.dsp * (t - m.reT + 3) * 0.3 : 0), tl = m.tilt + tilt, col = vis((m.c + lfoHue) % 5), ss = s * sc, sg = inv ? -1 : 1;
+      // juntas (Christian Dell: braços e juntas articulados): no eixo e na ponta do braço
+      if (main && r > 0.2 && (m.type === 0 || m.type === 4) && !m.det) { tp(0, y, 0); part(1, TV[0] + ox, Y(TV[1]), TV[2] + oz, 0.07, 0, 0, 0, 0, 0, vis(3)); part(1, wx, yy, wz, 0.06, 0, 0, 0, 0, 0, vis(3)); }
       if (m.type === 0) {                        // placa de metal (com o braço)
         if (lod < 2 && r > 0.2 && !(main && m.det)) { tp(ca * r * 0.5 + side * 0.5, y, sa * r * 0.5); part(0, TV[0] * sc + ox, Y(TV[1]), TV[2] * sc + oz, r * 0.5 * sc, 0.03 * sc, 0.03 * sc, -ang, 0, 0, vis(3)); }
         part(0, wx, yy, wz, 0.7 * ss, 0.035 * ss, 0.45 * ss, yaw, (0.35 + tl) * sg, 0, col);
@@ -1238,11 +1261,13 @@ export function createLightModulator(canvas) {
     C.bend = 0;
     const ctx = S.ctx;
     ctx.lineJoin = "round"; ctx.lineWidth = 0.8;
-    ctx.fillStyle = HEX[bg]; ctx.fillRect(0, 0, S.W, S.H);
     // chão da mesma cor do fundo = um tom abaixo (o horizonte aparece); sombras sempre mais escuras que o chão
     const fi = NAMES.indexOf(floor), same = floor === bg;
     const shCol = floor === "black" ? (same ? HEX.black : shade(HEX.black, 1.35)) : TONE[fi][2];
-    quad(S, C, C.px - 400, 0, C.pz - 400, C.px + 400, 0, C.pz - 400, C.px + 400, 0, C.pz + 400, C.px - 400, 0, C.pz + 400, same ? TONE[fi][floor === "black" ? 0 : 1] : HEX[floor]);
+    const drawEnv = (bgN, flN) => { const f2 = NAMES.indexOf(flN), sm = flN === bgN; ctx.fillStyle = HEX[bgN]; ctx.fillRect(0, 0, S.W, S.H); quad(S, C, C.px - 400, 0, C.pz - 400, C.px + 400, 0, C.pz - 400, C.px + 400, 0, C.pz + 400, C.px - 400, 0, C.pz + 400, sm ? TONE[f2][flN === "black" ? 0 : 1] : HEX[flN]); };
+    const wk = wipe.track(envI * 2 + (envSwap ? 1 : 0), t);   // a cor nova entra por uma forma (sem piscar a tela)
+    if (wk !== null) { let [b0, f0] = ENV[wk >> 1]; if (wk & 1) [b0, f0] = [f0, b0]; drawEnv(b0, f0); ctx.save(); wipe.clip(S, t); drawEnv(bg, floor); ctx.restore(); }
+    else drawEnv(bg, floor);
     // o impacto (kick): um anel que corre pelo chão
     const ra = t - ringT;
     if (ra < 0.9) { const rr = 1.7 + ra * 7, w = 0.14 * ringA * (1 - ra / 0.9); if (w > 0.01) for (let i = 0; i < 16; i++) { const a0 = (i / 16) * 6.2832, a1 = ((i + 1) / 16) * 6.2832; drawLine3(S, C, Math.cos(a0) * rr, 0.01, Math.sin(a0) * rr, Math.cos(a1) * rr, 0.01, Math.sin(a1) * rr, w, shCol); } }
