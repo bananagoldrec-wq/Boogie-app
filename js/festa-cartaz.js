@@ -157,7 +157,7 @@ export function createFestaPoster(canvas, opts = {}) {
   function reset() {
     counts = { kicks: 0, basses: 0, hats: 0, snares: 0, percs: 0, chords: 0, echoes: 0, names: 0, notes: 0, colors: 0 };
     parseLineup();
-    tStyle = 0; dType = 0; shocks = []; nameI = 0; prevI = -1; swT = -9; armed = false; nSw = 0; nSeed = 0; camI = 0; camYawT = CAM[0][0]; camPitchT = CAM[0][1];
+    tStyle = 0; dType = 0; shocks = []; nameI = -1; prevI = -2; swT = -9; armed = false; nSw = 0; nSeed = 0; camI = 0; camYawT = CAM[0][0]; camPitchT = CAM[0][1];
     kOn = new Uint8Array(NK); kIn = new Float32Array(NK).fill(-9); kOut = new Float32Array(NK).fill(-9);
     press = new Float32Array(NK).fill(-9); pressEnd = new Float32Array(NK).fill(-9); pressB = new Float32Array(NK).fill(-9); pressBEnd = new Float32Array(NK).fill(-9); pressV = 1;
     chordName = ''; chordNotes = []; hlCol = 0; keyFrom = 0; keyTiltA = new Float32Array(NK); pressLife = 0.45; lastChordT = -99; kbHitT = -9; kbHitV = 0; kbDir = 0; kbEl = 0;
@@ -172,7 +172,11 @@ export function createFestaPoster(canvas, opts = {}) {
 
   // ---------- tempo da música ----------
   const beatLen = () => 60 / (bpm || (FM() && FM().bpm()) || 120);
-  function clock() { /* o passo do compasso vem do motor (FM.transportState) na hora da nota */ }
+  // o play do Cycles (MIDI Clock): FESTA LÁ EM CIMA é a primeira coisa a aparecer
+  function clock(m) { if (m && m.kind === 'transport' && m.state === 'start') titleIn(now()); }
+  function titleIn(t) { if (TT.n === 0) { add(TT, t); nameI = -1; prevI = -2; swT = t; } }
+  const nameOf = (i) => (i < 0 ? 'FESTA LÁ EM CIMA' : names[i % names.length]);
+  const bassIn = (t) => t - last.bass < clamp(16 * beatLen(), 6, 12);
   // em que passo (0–15) do compasso estamos, pelo MIDI Clock (−1 sem clock)
   function stepInBar() {
     const fm = FM(); if (!fm || !fm.transportState) return -1;
@@ -203,7 +207,7 @@ export function createFestaPoster(canvas, opts = {}) {
       return { name: NOTE[((note % 12) + 12) % 12] + ' ' + CHORDS[ci][0], notes: CHORDS[ci][1].map((s) => note + s) };
     }
     // a música: Dó menor; no trig 14 (ou com a nota Si♭), Si♭ maior. O SHAPE abre/inverte.
-    const pc = ((note % 12) + 12) % 12, c0 = note - pc, bb = stepInBar() === 13 || pc === 10;
+    const st = Number.isFinite(c.step) ? c.step % 16 : stepInBar(), pc = ((note % 12) + 12) % 12, c0 = note - pc, bb = st === 13 || pc === 10;
     const root = bb ? c0 - 2 + (pc === 10 ? 12 : 0) : c0;
     return { name: bb ? 'B♭ maior' : 'C menor', notes: voicing(bb ? [root, root + 4, root + 7] : [root, root + 3, root + 7], st5(c.shape)) };
   }
@@ -212,8 +216,9 @@ export function createFestaPoster(canvas, opts = {}) {
   function kick(v, c) {
     const t = now(); counts.kicks++; last.kick = t;
     tStyle = st5(c.color); dType = st5(c.shape);
-    if (TT.n === 0) { add(TT, t); prevI = -1; swT = t; nSw = st5(c.sweep); nSeed = (R() * 97) | 0; }      // o nome aparece na primeira batida
-    else if (armed) { prevI = nameI; nameI = (nameI + 1) % names.length; swT = t; armed = false; nSw = st5(c.sweep); nSeed = (R() * 97) | 0; counts.names++; }   // trocou a cor: o kick troca o nome
+    titleIn(t);
+    // o lineup só entra com o baixo: com ele tocando, depois de cada troca de cor, o kick troca o nome
+    if (armed && bassIn(t)) { prevI = nameI; nameI = nameI < 0 ? 0 : (nameI + 1) % names.length; swT = t; armed = false; nSw = st5(c.sweep); nSeed = (R() * 97) | 0; counts.names++; }
     shocks.push({ t0: t, v: (0.6 + 0.4 * v) * intensity, dir: st5(c.sweep), el: c.contour, life: ANC(c.decay, [0.08, 0.14, 0.22, 0.36, 0.6]), frag: c.dist }); if (shocks.length > 4) shocks.shift();
     camI = (camI + 1) % CAM.length; camYawT = CAM[camI][0]; camPitchT = CAM[camI][1];   // a câmera muda de ângulo na batida
   }
@@ -297,6 +302,7 @@ export function createFestaPoster(canvas, opts = {}) {
   function hit(type, amount = 1, ctx) {
     const v = clamp(Number.isFinite(+amount) ? +amount : 1, 0, 1), c = ctx || { ...PR(type), v };
     if (c.replica) return echo(type, v, c);
+    titleIn(now());                                          // qualquer som: FESTA LÁ EM CIMA já está lá (é sempre o primeiro)
     if (type === 'kick') kick(v, c); else if (type === 'bass') bass(v, c); else if (type === 'hat') hat(v, c);
     else if (type === 'snare') snare(v, c); else if (type === 'perc') perc(v, c); else if (type === 'chord') chord(v, c);
   }
@@ -304,7 +310,9 @@ export function createFestaPoster(canvas, opts = {}) {
   function leaving(t) {
     const idle = clamp(16 * beatLen(), 6, 12), step = 0.25 * beatLen();
     const go = (role, fn) => { if (t - last[role] > idle && t - leaveT[role] > step) { leaveT[role] = t; fn(); } };
-    go('kick', () => remove(TT, t));
+    // o baixo saiu: volta FESTA LÁ EM CIMA; tudo calado: o título sai
+    if (nameI >= 0 && !bassIn(t)) { prevI = nameI; nameI = -1; swT = t; armed = false; }
+    if (TT.n && Object.values(last).every((x) => t - x > idle) && t - leaveT.kick > step) { leaveT.kick = t; remove(TT, t); }
     go('bass', () => { if (!remove(BA, t)) remove(LI, t); });
     go('chord', () => { for (let id = 0; id < NK; id++) if (kOn[id]) { kOn[id] = 0; kOut[id] = t; } while (FR.n) remove(FR, t); });
     go('snare', () => { if (pal !== 0 && !tr) { startTrans(0, t, 4, 0, 0, 0.3); armed = false; } });   // a caixa saiu: volta a tinta do cartaz
@@ -389,10 +397,10 @@ export function createFestaPoster(canvas, opts = {}) {
   function drawTitle(ctx, P, t, vis) {
     const pres = shown(TT, 0, t, 0.05); if (pres <= 0) return;
     const dep3 = L0.th * 0.07 * persp, sw = t - swT;
-    nameLetters(ctx, names[nameI % names.length], letters);
+    nameLetters(ctx, nameOf(nameI), letters);
     const n = letters.length, stg = Math.min(0.02, 0.14 / Math.max(1, n));
-    const oldOn = prevI >= 0 && sw < 0.12;
-    if (oldOn) nameLetters(ctx, names[prevI % names.length], OLD);
+    const oldOn = prevI > -2 && sw < 0.12;
+    if (oldOn) nameLetters(ctx, nameOf(prevI), OLD);
     const skew = (vis.geom || 0) * 0.3, mr = misreg;
     ctx.save(); ctx.globalAlpha *= pres;
     for (let pass = mr > 0.5 ? 0 : 1; pass < 2; pass++) {
@@ -405,7 +413,7 @@ export function createFestaPoster(canvas, opts = {}) {
       }
       for (let i = 0; i < n; i++) {   // o nome novo entra virando, letra a letra na ordem do SWEEP (em ~1/16)
         const cc = (n - 1) / 2, r = nSw === 0 ? i : nSw === 1 ? n - 1 - i : nSw === 2 ? Math.abs(i - cc) * 2 : nSw === 3 ? (cc - Math.abs(i - cc)) * 2 : (i * 7 + nSeed) % n;   // a ordem das letras (SWEEP)
-        const k = clamp((sw - (prevI >= 0 ? 0.04 : 0) - r * stg) / 0.06, 0, 1); if (k <= 0) continue;
+        const k = clamp((sw - (prevI > -2 ? 0.04 : 0) - r * stg) / 0.06, 0, 1); if (k <= 0) continue;
         let a = 0, fr = 0; for (const s of shocks) { const v = shockAt(i, n, t, s); a += v; fr = Math.max(fr, s.frag * Math.abs(v)); }
         const L = letters[i]; L.skew = skew;
         drawGlyph(ctx, Pp, L, a, pass ? tStyle : 0, pass ? fr : 0, { yaw: (1 - k) * 1.5 * (i % 2 ? 1 : -1), pitch: clamp(a * 0.35, 0, 0.8), dep: pass ? dep3 : 0 });
@@ -720,7 +728,7 @@ export function createFestaPoster(canvas, opts = {}) {
 
   const state = () => {
     const parts = PT.reduce((n, p) => n + (p.on ? 1 : 0), 0), keys = kOn.reduce((a, b) => a + b, 0);
-    return { ...counts, name: TT.n ? names[nameI % names.length] : '', names: names.slice(), harm, palette: PALS[pal].name, style: tStyle, deform: dType, chord: chordName, chordNotes: chordNotes.slice(), step: stepInBar(),
+    return { ...counts, name: TT.n ? nameOf(nameI) : '', names: names.slice(), harm, palette: PALS[pal].name, style: tStyle, deform: dType, chord: chordName, chordNotes: chordNotes.slice(), step: stepInBar(),
       built: { nome: TT.n, fortaleza: FO.n, linhas: LI.n, teclas: keys, moldura: FR.n, recortes: SG.n, granulado: +grainL.toFixed(2), anos: BA.n },
       wave: +waveA.toFixed(2), orb: +orb.toFixed(2), particles: parts, hop: hopShape, transition: tr ? tr.shape : -1, message: lineup, fonts: fontsOK, intensity, persp,
       objects: parts + TT.n + FO.n + LI.n + keys + FR.n + BA.n + SG.n, quality: +S.quality.toFixed(2) };

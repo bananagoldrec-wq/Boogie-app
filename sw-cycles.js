@@ -11,6 +11,7 @@ const CORE = [
   "js/cycles.js",
   "js/cycles-analise.js",
   "js/p2-ouvido.js",
+  "js/pattern-scan.js",
   "js/fm-engine.js",
   "js/fm-panel.js",
   "js/fm-figures.js",

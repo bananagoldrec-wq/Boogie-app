@@ -144,7 +144,7 @@
     emitMeta({ kind: "machine", track: tr, machine: m });
   }
   // nota: a velocity, a pista e o tempo (o resto vem do estado da pista)
-  function noteOn(tr, note, vel, src = "midi") {
+  function noteOn(tr, note, vel, src = "midi", extra = null) {
     stats.midiIn++; stats.notesIn++;
     const t = T[tr]; if (!t) return null;
     const tm = now();
@@ -154,7 +154,7 @@
     if (t.raw.lfoReset >= 64 || LFO_WAVES[clamp(t.raw.lfoWave | 0, 0, 6)] === "ENV") { L.phase = n01(t.raw.lfoPhase); L.lastCycle = 0; }
     L.trigT = tm; // (o FADE conta a partir do disparo)
     if (t.raw.mute) { stats.dropped++; return null; } // pista muda: nada novo acontece (o que já existe termina)
-    return emitHit(tr, vel / 127, 0, src);
+    return emitHit(tr, vel / 127, 0, src, extra);
   }
   function noteOff(tr) { const t = T[tr]; if (!t || !t.gateOpen) return; t.gateOpen = false; t.noteOffT = now(); t.length = t.noteOffT - t.noteOnT; }
   function setBpm(b) { if (b > 30 && b < 300) { bpm = b; bpmT = now(); } }
@@ -173,13 +173,14 @@
       rawShape: t.raw.shape, rawPitch: t.raw.pitch, // os valores exatos do knob (o tipo de acorde do CHORD não pode vir suavizado)
     };
   }
-  function emitHit(tr, v01, replica, src) {
+  function emitHit(tr, v01, replica, src, extra) {
     const t = T[tr];
     const P = params(tr);
     // presença da pista (track level) e velocity: a intensidade do acontecimento
     const v = clamp(v01 * (0.35 + 0.65 * P.level) * (P.punch ? 1.15 : 1), 0, 1);
     const ctx = context(tr, v, replica);
     ctx.src = src;
+    if (extra) { if (Number.isFinite(extra.step)) ctx.step = extra.step; if (extra.predicted) ctx.predicted = true; }   // Pattern Scan: o passo do trig previsto
     stats.events++;
     for (const fn of listeners) { try { fn(ctx); } catch (e) { console.error(e); } }
     if (!replica) scheduleEchoes(tr, v, src);

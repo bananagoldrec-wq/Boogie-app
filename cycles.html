@@ -291,6 +291,25 @@
         <canvas id="timeline" class="timeline"></canvas>
       </section>
 
+      <section id="scan-sec">
+        <h4>Pattern Scan — a partitura dos trigs</h4>
+        <p class="muted">A foto fornece a partitura, o MIDI a execução, o motor a interpretação. Com o MIDI Clock chegando, o app
+        sabe onde o sequenciador está e <b>antecipa</b> o ataque de cada pista pelo mapa abaixo, pra o impacto sair junto com o som;
+        a nota MIDI real confirma (não duplica). Uma pista só é antecipada depois que o MIDI dela chega; passo previsto que não
+        vem deixa de ser antecipado; ataque novo que aparece em 2 voltas entra no mapa. Toque num passo pra corrigir.
+        Cores: <span class="scan-key src1">foto</span> <span class="scan-key src2">aprendido do MIDI</span> <span class="scan-key src3">você</span> <span class="scan-key weak">sem confirmação</span></p>
+        <label class="row"><input type="checkbox" id="scan-on" /> Antecipar os ataques (prever pelo mapa, confirmar pelo MIDI)</label>
+        <label class="row">Compensação de latência <input type="range" id="scan-comp" min="-50" max="150" step="5" value="30" /> <output id="scan-comp-v">30 ms</output></label>
+        <p class="muted">Aumente se o visual chega depois do som; diminua (ou negativo) se ele chega antes. Pra acertar: kick no 4×4 e ajuste até o soco bater junto.</p>
+        <div class="row scan-sel"><label>Pattern <select id="scan-pat" class="sel"></select></label>
+          <label>Passos <select id="scan-len" class="sel"><option>16</option><option>32</option><option>48</option><option>64</option></select></label>
+          <label>Página <select id="scan-page" class="sel"></select></label></div>
+        <div id="scan-grid" class="scan-grid"></div>
+        <div class="row"><button type="button" id="scan-learn" class="btn small">Usar o que o MIDI mostrou</button>
+          <button type="button" id="scan-photo" class="btn small">Voltar à partitura das fotos</button></div>
+        <pre id="scan-stats" class="monitor">—</pre>
+      </section>
+
       <section>
         <h4>Monitor MIDI</h4>
         <p class="muted">O medidor de sync compara cada nota com a grade de 1/16 do MIDI Clock. Mostra, por pista: o
@@ -306,6 +325,7 @@
 
   <script src="js/cycles-analise.js?v=73"></script>
   <script src="js/p2-ouvido.js?v=73"></script>
+  <script src="js/pattern-scan.js?v=73"></script>
   <script src="js/fm-engine.js?v=73"></script>
   <script src="js/fm-figures.js?v=73"></script>
   <script src="js/cycles.js?v=73"></script>

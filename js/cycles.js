@@ -870,7 +870,7 @@
     if (source === "midi" || source === "pad") {
       // MIDI, Demo e teclas 1–6: pelo MOTOR FM — a MÁQUINA da pista (KICK, SNARE, METAL, PERC,
       // TONE, CHORD) decide o acontecimento, com os knobs daquela pista
-      if (window.CyclesFM) window.CyclesFM.noteOn(trIndex, note, vel, source);
+      if (window.CyclesFM) window.CyclesFM.noteOn(trIndex, note, vel, source, extra.predicted ? { predicted: true, step: extra.step } : null);
       else { const role = roleOf(trIndex); if (role) emitP2(role, n01(vel), source); }
     } else if (hitType && (source !== "audio" || extra.p2)) emitP2(hitType, n01(vel), source);
     // TELA ZERADA: por enquanto só o kick tem imagem (o círculo). Cada instrumento
@@ -1746,6 +1746,7 @@
       return 0;
     }
     pcLog.sentT = now(); pcLog.sentN = n; pcLog.fail = "";
+    if (window.CyclesScan) window.CyclesScan.queuePattern(patName(n));
     log(`→ program change ${n} (pattern ${patName(n)}) ${chs.length > 1 ? "em todos os canais" : "no canal " + chs[0]} → ${outs.map((o) => o.name || "saída").join(", ")}`);
     const names = outs.filter((o) => !outBusy.has(o.id)).map((o) => o.name || "saída MIDI").join(", ");
     if (!show) toast(outs.some(isCyc)
@@ -1807,6 +1808,12 @@
   // escutando TODAS as entradas, o mesmo Cycles pode chegar por duas (direto e por uma porta
   // virtual/interface): o clock contaria em dobro (andamento e tempos errados) e cada nota viraria duas
   const midiSeen = new Map();
+  const lastReal = Array.from({ length: 6 }, () => ({ n: -1, t: -9 }));   // a última nota real de cada pista (pra descartar duplicata)
+  // PATTERN SCAN: o ataque previsto entra pelo mesmo caminho da nota (Sessão 1, motor FM, cenas)
+  if (window.CyclesScan) {
+    window.CyclesScan.onFire((tr, note, vel, pos) => { if (demo.on) return; lastTrNote[tr] = now(); spawn(tr, note, vel, "midi", { predicted: true, step: pos }); });
+    window.CyclesScan.onMiss((tr) => { if (window.CyclesFM) window.CyclesFM.noteOff(tr); });
+  }
   function onMidi(e, port) {
     const d = e.data;
     const st = d[0];
@@ -1832,14 +1839,19 @@
     if (!mapped) tr = (ch - 1) % 6;
 
     if (type === 0x90 && d[2] > 0) {
-      { const t0 = now(), ts = Number.isFinite(e.timeStamp) && e.timeStamp > 0 && Math.abs(e.timeStamp / 1000 - t0) < 0.2 ? e.timeStamp / 1000 : t0; syncNote(tr, ts, t0); }
+      const t0 = now(), ts = Number.isFinite(e.timeStamp) && e.timeStamp > 0 && Math.abs(e.timeStamp / 1000 - t0) < 0.2 ? e.timeStamp / 1000 : t0;
+      syncNote(tr, ts, t0);
+      const dupe = lastReal[tr].n === d[1] && ts - lastReal[tr].t < 0.012;   // a mesma nota de novo em < 12 ms: duplicada
+      lastReal[tr].n = d[1]; lastReal[tr].t = ts;
+      // PATTERN SCAN: se o ataque já foi desenhado pela previsão, a nota real só confirma (não dispara de novo)
+      const verdict = dupe ? "duplicada" : window.CyclesScan ? window.CyclesScan.note(tr, ts, d[1], d[2]) : "livre";
       lastMidiNote = now();
       lastTrNote[tr] = lastMidiNote;
       noteStep(tr);
       if (demo.on) stopDemo();
-      spawn(tr, d[1], d[2]);
+      if (verdict === "livre") spawn(tr, d[1], d[2]);
       const fmT = window.CyclesFM && window.CyclesFM.tracks[tr];
-      log(`ch${ch} nota ${noteName(d[1])} (${d[1]}) vel ${d[2]} → T${tr + 1}${mapped ? "" : " (canal sem trilha)"}${fmT ? " → " + window.CyclesFM.MACHINES[fmT.raw.machine] : ""}`);
+      log(`ch${ch} nota ${noteName(d[1])} (${d[1]}) vel ${d[2]} → T${tr + 1}${mapped ? "" : " (canal sem trilha)"}${fmT ? " → " + window.CyclesFM.MACHINES[fmT.raw.machine] : ""}${verdict === "consumido" ? " · previsto ✓" : verdict === "duplicada" ? " · duplicada (ignorada)" : ""}`);
     } else if (type === 0x80 || (type === 0x90 && d[2] === 0)) {
       if (window.CyclesFM) window.CyclesFM.noteOff(tr); // TRIG LENGTH: a forma se sustenta enquanto a nota dura
     } else if (type === 0xb0) {
@@ -1867,6 +1879,7 @@
       renderPcStatus();
       log(`ch${ch} program change ${d[1]} (pattern ${patName(d[1])})${echo ? " — o Cycles confirmou" : ""}`);
       if (window.CyclesFM) window.CyclesFM.program(d[1]);
+      if (window.CyclesScan) window.CyclesScan.setPattern(patName(d[1]));
       if (settings.refAuto !== false) nextRef();
       nextAct(); // pattern novo = ato novo
       // a sessão do app segue o pattern do Cycles (A01–A09 = Sessões 1–9)
@@ -1889,6 +1902,7 @@
       const ts = Number.isFinite(stamp) && stamp > 0 && Math.abs(stamp / 1000 - t) < 0.2 ? stamp / 1000 : t;
       clock.tickT = ts;
       syncTick(ts, clock.ticks);
+      if (window.CyclesScan) window.CyclesScan.tick(ts, clock.ticks);
       if (clock.ticks % 24 === 0) { clock.quarterT = t; clock.qTp = ts; } // onde caiu o último tempo (semínima)
       if (clock.ticks % 6 === 0) {
         clock.step++;
@@ -1911,6 +1925,7 @@
       }
     } else if (st === 0xfa) {
       clock.running = true; clock.ticks = -1; clock.step = 0; clock.times = []; sync.stepT = -1; sync.lastTick = -1;
+      if (window.CyclesScan) window.CyclesScan.start();
       clock.synced = true; clock.stopped = false; // o play chegou: os tempos (semínimas) estão no lugar certo
       if (p2ears) p2ears.brain.newPlay(); // Projeto 2 reaprende onde o kick cai a cada play
       p2sess.ok = {}; p2sess.auto = {};   // e confere de novo qual trilha é o kick e a caixa
@@ -1918,9 +1933,9 @@
       if (window.CyclesFM) window.CyclesFM.transport("start");
       log("▶ play");
     } else if (st === 0xfb) {
-      clock.running = true; clock.stopped = false; if (window.CyclesFM) window.CyclesFM.transport("continue"); log("▶ continue");
+      clock.running = true; clock.stopped = false; if (window.CyclesFM) window.CyclesFM.transport("continue"); if (window.CyclesScan) window.CyclesScan.cont(); log("▶ continue");
     } else if (st === 0xfc) {
-      clock.running = false; clock.stopped = true; if (window.CyclesFM) window.CyclesFM.transport("stop"); log("■ stop");
+      clock.running = false; clock.stopped = true; if (window.CyclesFM) window.CyclesFM.transport("stop"); if (window.CyclesScan) window.CyclesScan.stop(); log("■ stop");
     }
   }
 
@@ -2076,7 +2091,8 @@
     $("chk-onset").checked = settings.onset;
     $("monitor").textContent = monitorLines.length ? monitorLines.join("\n") : "Nada recebido ainda.";
     $("sheet").hidden = false;
-    renderSync(); clearInterval(sync.iv); sync.iv = setInterval(() => { if ($("sheet").hidden) clearInterval(sync.iv); else renderSync(); }, 400);
+    if (window.CyclesScan) window.CyclesScan.ui();
+    renderSync(); clearInterval(sync.iv); sync.iv = setInterval(() => { if ($("sheet").hidden) clearInterval(sync.iv); else { renderSync(); if (window.CyclesScan) window.CyclesScan.refresh(); } }, 100);
   }
   function closeSheet() { $("sheet").hidden = true; learning = null; }
 

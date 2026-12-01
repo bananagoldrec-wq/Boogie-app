@@ -293,3 +293,20 @@ body:not(.has-ctl) .only-ctl{display:none!important}
 .p2-lights b.p2-midi.warn{background:#3a1212;color:#ffb0aa;border-color:#6b1d1d}
 .p2-roles{display:grid;gap:6px}
 #sync-meter{white-space:pre;overflow-x:auto;margin-bottom:8px}
+/* Pattern Scan: a grade dos trigs (6 pistas × 16 passos) */
+.scan-grid{display:flex;flex-direction:column;gap:4px;margin:8px 0;overflow-x:auto}
+.scan-row{display:grid;grid-template-columns:28px 52px repeat(16,minmax(22px,1fr));gap:3px;align-items:center;min-width:520px}
+.scan-row b{font-size:12px}.scan-row small{font-size:10px;opacity:.7;overflow:hidden;text-overflow:ellipsis}
+.scan-row button{height:26px;padding:0;border-radius:5px;border:1px solid var(--line);background:var(--panel-2);color:inherit;font:600 10px/1 ui-monospace,Menlo,monospace;cursor:pointer}
+.scan-row button:nth-child(4n+3){box-shadow:inset 2px 0 0 rgba(127,127,127,.35)}
+.scan-row button.on.src1,.scan-key.src1{background:#c94a5a;border-color:#c94a5a;color:#fff}
+.scan-row button.on.src2,.scan-key.src2{background:#3f7fd0;border-color:#3f7fd0;color:#fff}
+.scan-row button.on.src3,.scan-key.src3{background:#2f9e6a;border-color:#2f9e6a;color:#fff}
+.scan-row button.on.weak,.scan-key.weak{opacity:.45;background-image:repeating-linear-gradient(45deg,transparent 0 4px,rgba(0,0,0,.25) 4px 6px)}
+.scan-row button.hit{outline:2px solid #ffd84a;outline-offset:1px}
+.scan-row button.hit.previsto,.scan-row button.hit.confirmado{outline-color:#ffd84a}
+.scan-row button.hit.livre{outline-color:#9ad}
+.scan-key{display:inline-block;padding:0 6px;border-radius:4px;font-size:11px;border:1px solid var(--line)}
+.scan-sel{gap:12px;flex-wrap:wrap}
+#scan-stats{white-space:pre;overflow-x:auto}
+
