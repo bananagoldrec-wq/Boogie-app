@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 72;
+  const APP_VERSION = 73;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -1564,6 +1564,49 @@
   const clock = { running: false, ticks: 0, step: 0, times: [], bpm: 0, tickT: -9, qTp: null, stopped: false };
   let learning = null;
   const monitorLines = [];
+  // ---------- medidor de sync (Pattern Scan, etapa 1): o quanto as notas batem com a grade do MIDI Clock ----------
+  // Só mede (não muda nada no visual): pra cada pista, o desvio de cada nota em relação ao passo de 1/16 do
+  // clock (pelo horário em que a mensagem chegou ao computador), o tremor do próprio clock, o atraso entre a
+  // mensagem chegar e o app tratá-la, o atraso até o próximo quadro desenhado, notas duplicadas e em quais
+  // passos (1–16) cada pista está tocando.
+  const SYNC_N = 64;
+  const syncNew = () => ({ since: now(), tickDt: [], lastTick: -1, stepT: -1, stepN: -1, tr: Array.from({ length: 6 }, () => ({ n: 0, off: [], inD: [], fr: [], dup: 0, lastT: -9, steps: new Uint16Array(64), offGrid: 0 })) });
+  let sync = syncNew();
+  const pushN = (a, v) => { a.push(v); if (a.length > SYNC_N) a.shift(); };
+  function syncTick(ts, ticks) {
+    if (sync.lastTick > 0) { const dt = (ts - sync.lastTick) * 1000; if (dt > 0 && dt < 200) pushN(sync.tickDt, dt); }
+    sync.lastTick = ts;
+    if (ticks >= 0 && ticks % 6 === 0) { sync.stepT = ts; sync.stepN = ticks / 6; }
+  }
+  function syncNote(tr, ts, t) {
+    const S = sync.tr[tr]; if (!S) return;
+    S.n++;
+    if (t - S.lastT < 0.03) S.dup++;                                   // duas notas da mesma pista em menos de 30 ms
+    S.lastT = t;
+    pushN(S.inD, Math.max(0, (t - ts) * 1000));                        // mensagem chegou → app tratou
+    const fr0 = performance.now(); requestAnimationFrame(() => pushN(S.fr, performance.now() - fr0));   // app tratou → próximo quadro
+    if (clock.bpm && clock.running && sync.stepT > 0 && ts - sync.stepT < 2) {
+      const p16 = 60 / clock.bpm / 4, d = ts - sync.stepT, k = Math.round(d / p16), off = (d - k * p16) * 1000;
+      if (Math.abs(off) > p16 * 1000 * 0.35) S.offGrid++;              // longe de qualquer passo (nota fora da grade, ou o clock parado)
+      else { pushN(S.off, off); S.steps[(((sync.stepN + k) % 64) + 64) % 64]++; }
+    }
+  }
+  const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
+  const sdev = (a) => { if (a.length < 2) return NaN; const m = avg(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) * (y - m), 0) / (a.length - 1)); };
+  const f1 = (x, plus) => (Number.isFinite(x) ? (plus && x >= 0 ? "+" : "") + x.toFixed(1) : "—");
+  function renderSync() {
+    const el = $("sync-meter"); if (!el) return;
+    const td = sync.tickDt, bpm = clock.bpm, p16 = bpm ? 60000 / bpm / 4 : 0;
+    const head = `SYNC · ${bpm ? bpm.toFixed(1) + " BPM · 1/16 = " + p16.toFixed(0) + " ms" : "sem MIDI Clock (ligue o CLOCK OUT no Cycles e dê play)"}`
+      + (td.length > 8 ? ` · tremor do clock ±${f1(sdev(td))} ms` : "") + ` · medindo há ${Math.round(now() - sync.since)} s`;
+    const rows = sync.tr.map((S, i) => {
+      if (!S.n) return null;
+      const off = S.off, m = avg(off), sd = sdev(off), worst = off.length ? Math.max(...off.map(Math.abs)) : NaN;
+      let grid = ""; for (let k = 0; k < 16; k++) { let c = 0; for (let b = k; b < 64; b += 16) c += S.steps[b]; grid += c ? "●" : "·"; if (k % 4 === 3 && k < 15) grid += " "; }
+      return `T${i + 1} ${String(S.n).padStart(5)} ${off.length ? `${f1(m, true).padStart(6)} ±${f1(sd).padStart(4)} ${f1(worst).padStart(5)}` : "     —            "} ${f1(avg(S.inD)).padStart(7)} ${f1(avg(S.fr)).padStart(6)} ${String(S.dup).padStart(5)}  ${grid}${S.offGrid ? "  (" + S.offGrid + " fora da grade)" : ""}`;
+    }).filter(Boolean);
+    el.textContent = head + "\n" + (rows.length ? "pista notas  desvio ±tremor  pior chegada quadro dupl.  passos 1–16   (ms)\n" + rows.join("\n") : "Nenhuma nota ainda. Dê play no Cycles.");
+  }
   const ports = new Map(); // id → { input, status: "ok" | "ocupada" | "desligada", last: 0, count: 0 }
   const outBusy = new Set(); // saídas que não abriram (ocupadas por outro programa): o computador não manda por elas
   const isWindows = /Windows/i.test(navigator.userAgent);
@@ -1789,6 +1832,7 @@
     if (!mapped) tr = (ch - 1) % 6;
 
     if (type === 0x90 && d[2] > 0) {
+      { const t0 = now(), ts = Number.isFinite(e.timeStamp) && e.timeStamp > 0 && Math.abs(e.timeStamp / 1000 - t0) < 0.2 ? e.timeStamp / 1000 : t0; syncNote(tr, ts, t0); }
       lastMidiNote = now();
       lastTrNote[tr] = lastMidiNote;
       noteStep(tr);
@@ -1844,6 +1888,7 @@
       // hora exata em que o tick chegou (o evento traz; se não trouxer, a hora de agora)
       const ts = Number.isFinite(stamp) && stamp > 0 && Math.abs(stamp / 1000 - t) < 0.2 ? stamp / 1000 : t;
       clock.tickT = ts;
+      syncTick(ts, clock.ticks);
       if (clock.ticks % 24 === 0) { clock.quarterT = t; clock.qTp = ts; } // onde caiu o último tempo (semínima)
       if (clock.ticks % 6 === 0) {
         clock.step++;
@@ -1865,7 +1910,7 @@
         }
       }
     } else if (st === 0xfa) {
-      clock.running = true; clock.ticks = -1; clock.step = 0; clock.times = [];
+      clock.running = true; clock.ticks = -1; clock.step = 0; clock.times = []; sync.stepT = -1; sync.lastTick = -1;
       clock.synced = true; clock.stopped = false; // o play chegou: os tempos (semínimas) estão no lugar certo
       if (p2ears) p2ears.brain.newPlay(); // Projeto 2 reaprende onde o kick cai a cada play
       p2sess.ok = {}; p2sess.auto = {};   // e confere de novo qual trilha é o kick e a caixa
@@ -2031,6 +2076,7 @@
     $("chk-onset").checked = settings.onset;
     $("monitor").textContent = monitorLines.length ? monitorLines.join("\n") : "Nada recebido ainda.";
     $("sheet").hidden = false;
+    renderSync(); clearInterval(sync.iv); sync.iv = setInterval(() => { if ($("sheet").hidden) clearInterval(sync.iv); else renderSync(); }, 400);
   }
   function closeSheet() { $("sheet").hidden = true; learning = null; }
 
@@ -2123,6 +2169,7 @@
     $("chk-panel").checked = settings.showPanel;
     $("chk-panel").addEventListener("change", (e) => { settings.showPanel = e.target.checked; save(); applyPanel(); });
     $("btn-midi").addEventListener("click", connectMidi);
+    if ($("btn-sync-reset")) $("btn-sync-reset").addEventListener("click", () => { const iv = sync.iv; sync = syncNew(); sync.iv = iv; renderSync(); });
     $("btn-install").addEventListener("click", installApp);
     $("btn-audio").addEventListener("click", toggleAudio);
     $("btn-music").addEventListener("click", toggleMusic);

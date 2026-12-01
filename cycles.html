@@ -18,7 +18,7 @@
 
   <link rel="preload" href="fonts/anton/Anton-Regular.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="preload" href="fonts/shrikhand/Shrikhand-Regular.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="stylesheet" href="css/cycles.css?v=72" />
+  <link rel="stylesheet" href="css/cycles.css?v=73" />
 </head>
 <body>
   <header class="bar">
@@ -293,6 +293,10 @@
 
       <section>
         <h4>Monitor MIDI</h4>
+        <p class="muted">O medidor de sync compara cada nota com a grade de 1/16 do MIDI Clock. Mostra, por pista: o
+        desvio médio e o tremor (ms), o atraso entre a mensagem chegar e o app tratar, o atraso até o próximo quadro
+        desenhado, as notas duplicadas e os passos (1–16) em que ela toca. <button type="button" id="btn-sync-reset" class="btn small">Zerar medição</button></p>
+        <pre id="sync-meter" class="monitor">—</pre>
         <pre id="monitor" class="monitor">Nada recebido ainda.</pre>
       </section>
     </div>
@@ -300,12 +304,12 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="js/cycles-analise.js?v=72"></script>
-  <script src="js/p2-ouvido.js?v=72"></script>
-  <script src="js/fm-engine.js?v=72"></script>
-  <script src="js/fm-figures.js?v=72"></script>
-  <script src="js/cycles.js?v=72"></script>
-  <script src="js/fm-panel.js?v=72"></script>
-  <script type="module" src="js/projeto2.js?v=72"></script>
+  <script src="js/cycles-analise.js?v=73"></script>
+  <script src="js/p2-ouvido.js?v=73"></script>
+  <script src="js/fm-engine.js?v=73"></script>
+  <script src="js/fm-figures.js?v=73"></script>
+  <script src="js/cycles.js?v=73"></script>
+  <script src="js/fm-panel.js?v=73"></script>
+  <script type="module" src="js/projeto2.js?v=73"></script>
 </body>
 </html>

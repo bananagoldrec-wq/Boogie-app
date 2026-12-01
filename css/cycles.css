@@ -292,3 +292,4 @@ body:not(.has-ctl) .only-ctl{display:none!important}
 .p2-lights span.miss small{color:#ff8a83;opacity:1}
 .p2-lights b.p2-midi.warn{background:#3a1212;color:#ffb0aa;border-color:#6b1d1d}
 .p2-roles{display:grid;gap:6px}
+#sync-meter{white-space:pre;overflow-x:auto;margin-bottom:8px}
