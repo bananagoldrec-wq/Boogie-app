@@ -180,7 +180,7 @@
     const v = clamp(v01 * (0.35 + 0.65 * P.level) * (P.punch ? 1.15 : 1), 0, 1);
     const ctx = context(tr, v, replica);
     ctx.src = src;
-    if (extra) { if (Number.isFinite(extra.step)) ctx.step = extra.step; if (extra.predicted) ctx.predicted = true; }   // Pattern Scan: o passo do trig previsto
+    if (extra) { if (Number.isFinite(extra.step) && extra.step >= 0) ctx.step = extra.step; if (extra.predicted) ctx.predicted = true; }   // Pattern Scan: o passo do trig previsto
     stats.events++;
     for (const fn of listeners) { try { fn(ctx); } catch (e) { console.error(e); } }
     if (!replica) scheduleEchoes(tr, v, src);

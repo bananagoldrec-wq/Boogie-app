@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 75;
+  const APP_VERSION = 76;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -870,7 +870,7 @@
     if (source === "midi" || source === "pad") {
       // MIDI, Demo e teclas 1–6: pelo MOTOR FM — a MÁQUINA da pista (KICK, SNARE, METAL, PERC,
       // TONE, CHORD) decide o acontecimento, com os knobs daquela pista
-      if (window.CyclesFM) window.CyclesFM.noteOn(trIndex, note, vel, source, extra.predicted ? { predicted: true, step: extra.step } : null);
+      if (window.CyclesFM) window.CyclesFM.noteOn(trIndex, note, vel, source, extra.predicted || extra.step >= 0 ? { predicted: !!extra.predicted, step: extra.step } : null);
       else { const role = roleOf(trIndex); if (role) emitP2(role, n01(vel), source); }
     } else if (hitType && (source !== "audio" || extra.p2)) emitP2(hitType, n01(vel), source);
     // TELA ZERADA: por enquanto só o kick tem imagem (o círculo). Cada instrumento
@@ -1849,7 +1849,7 @@
       lastTrNote[tr] = lastMidiNote;
       noteStep(tr);
       if (demo.on) stopDemo();
-      if (verdict === "livre") spawn(tr, d[1], d[2]);
+      if (verdict === "livre") { const pos = window.CyclesScan ? window.CyclesScan.posAt(ts) : -1; spawn(tr, d[1], d[2], "midi", pos >= 0 ? { step: pos } : {}); }   // com o passo (ex.: o trig 14 do acorde)
       const fmT = window.CyclesFM && window.CyclesFM.tracks[tr];
       log(`ch${ch} nota ${noteName(d[1])} (${d[1]}) vel ${d[2]} → T${tr + 1}${mapped ? "" : " (canal sem trilha)"}${fmT ? " → " + window.CyclesFM.MACHINES[fmT.raw.machine] : ""}${verdict === "consumido" ? " · previsto ✓" : verdict === "duplicada" ? " · duplicada (ignorada)" : ""}`);
     } else if (type === 0x80 || (type === 0x90 && d[2] === 0)) {
