@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 77;
+  const APP_VERSION = 78;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -1808,7 +1808,8 @@
   // escutando TODAS as entradas, o mesmo Cycles pode chegar por duas (direto e por uma porta
   // virtual/interface): o clock contaria em dobro (andamento e tempos errados) e cada nota viraria duas
   const midiSeen = new Map();
-  const lastReal = Array.from({ length: 6 }, () => ({ n: -1, t: -9 }));   // a última nota real de cada pista (pra descartar duplicata)
+  const lastReal = Array.from({ length: 6 }, () => ({ n: -1, t: -9 }));
+  let clockWarned = false, noClockSince = 0;   // a última nota real de cada pista (pra descartar duplicata)
   // PATTERN SCAN: o ataque previsto entra pelo mesmo caminho da nota (Sessão 1, motor FM, cenas)
   if (window.CyclesScan) {
     window.CyclesScan.onFire((tr, note, vel, pos) => { if (demo.on) return; lastTrNote[tr] = now(); spawn(tr, note, vel, "midi", { predicted: true, step: pos }); });
@@ -1849,9 +1850,12 @@
       lastTrNote[tr] = lastMidiNote;
       noteStep(tr);
       if (demo.on) stopDemo();
-      if (verdict === "livre") { const pos = window.CyclesScan ? window.CyclesScan.posAt(ts) : -1; spawn(tr, d[1], d[2], "midi", pos >= 0 ? { step: pos } : {}); }   // com o passo (ex.: o trig 14 do acorde)
+      const pos = window.CyclesScan ? window.CyclesScan.posAt(ts, tr) : -1;   // o passo da nota (pelo clock; sem ele, pelo ritmo da pista)
+      if (verdict === "livre") spawn(tr, d[1], d[2], "midi", pos >= 0 ? { step: pos } : {});   // com o passo (ex.: o trig 14 do acorde)
+      // notas chegando sem o MIDI Clock: avisa uma vez (sem ele não dá pra saber onde o pattern está)
+      if (!clockWarned && now() - clock.tickT > 3 && (noClockSince ||= now()) && now() - noClockSince > 4) { clockWarned = true; if (!show) toast("As notas do Cycles estão chegando, mas o MIDI Clock não. No Cycles: [SETTINGS] → MIDI → SYNC → CLK OUT = ON."); log("aviso: notas sem MIDI Clock (ligue CLK OUT no Cycles)"); }
       const fmT = window.CyclesFM && window.CyclesFM.tracks[tr];
-      log(`ch${ch} nota ${noteName(d[1])} (${d[1]}) vel ${d[2]} → T${tr + 1}${mapped ? "" : " (canal sem trilha)"}${fmT ? " → " + window.CyclesFM.MACHINES[fmT.raw.machine] : ""}${verdict === "consumido" ? " · previsto ✓" : verdict === "duplicada" ? " · duplicada (ignorada)" : ""}`);
+      log(`ch${ch} nota ${noteName(d[1])} (${d[1]}) vel ${d[2]} → T${tr + 1}${mapped ? "" : " (canal sem trilha)"}${fmT ? " → " + window.CyclesFM.MACHINES[fmT.raw.machine] : ""}${pos >= 0 ? " · passo " + (pos + 1) : ""}${verdict === "consumido" ? " · previsto ✓" : verdict === "duplicada" ? " · duplicada (ignorada)" : ""}`);
     } else if (type === 0x80 || (type === 0x90 && d[2] === 0)) {
       if (window.CyclesFM) window.CyclesFM.noteOff(tr); // TRIG LENGTH: a forma se sustenta enquanto a nota dura
     } else if (type === 0xb0) {
