@@ -187,7 +187,7 @@
     pr.fired = true; ST[pr.tr].pred++;
     R.flashT = now(); R.flashPos = pr.pos; R.flashKind = 'previsto';
     const note = M.note[pr.pos] >= 0 ? M.note[pr.pos] : R.lastNote;
-    if (onFire) onFire(pr.tr, note, R.lastVel, pr.pos);
+    if (onFire) onFire(pr.tr, note, R.lastVel, pr.pos, pr.tMus);   // (o tempo musical do trig, não a hora em que o visual sai)
     // o MIDI real tem até ~meio passo pra confirmar; se não vier, foi um ataque falso
     const W = Math.max(0.06, 0.45 * C.p16);
     pr.missT = setTimeout(() => missed(pr), Math.max(0, (pr.tMus + W - now()) * 1000));

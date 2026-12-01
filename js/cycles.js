@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 80;
+  const APP_VERSION = 81;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -870,7 +870,7 @@
     if (source === "midi" || source === "pad") {
       // MIDI, Demo e teclas 1–6: pelo MOTOR FM — a MÁQUINA da pista (KICK, SNARE, METAL, PERC,
       // TONE, CHORD) decide o acontecimento, com os knobs daquela pista
-      if (window.CyclesFM) window.CyclesFM.noteOn(trIndex, note, vel, source, extra.predicted || extra.step >= 0 ? { predicted: !!extra.predicted, step: extra.step } : null);
+      if (window.CyclesFM) window.CyclesFM.noteOn(trIndex, note, vel, source, extra.predicted || extra.step >= 0 || Number.isFinite(extra.at) ? { predicted: !!extra.predicted, step: extra.step, at: extra.at } : null);
       else { const role = roleOf(trIndex); if (role) emitP2(role, n01(vel), source); }
     } else if (hitType && (source !== "audio" || extra.p2)) emitP2(hitType, n01(vel), source);
     // TELA ZERADA: por enquanto só o kick tem imagem (o círculo). Cada instrumento
@@ -1812,7 +1812,7 @@
   let clockWarned = false, noClockSince = 0;   // a última nota real de cada pista (pra descartar duplicata)
   // PATTERN SCAN: o ataque previsto entra pelo mesmo caminho da nota (Sessão 1, motor FM, cenas)
   if (window.CyclesScan) {
-    window.CyclesScan.onFire((tr, note, vel, pos) => { if (demo.on) return; lastTrNote[tr] = now(); spawn(tr, note, vel, "midi", { predicted: true, step: pos }); });
+    window.CyclesScan.onFire((tr, note, vel, pos, at) => { if (demo.on) return; lastTrNote[tr] = now(); spawn(tr, note, vel, "midi", { predicted: true, step: pos, at }); });
     window.CyclesScan.onMiss((tr) => { if (window.CyclesFM) window.CyclesFM.noteOff(tr); });
   }
   function onMidi(e, port) {
@@ -1851,7 +1851,7 @@
       noteStep(tr);
       if (demo.on) stopDemo();
       const pos = window.CyclesScan ? window.CyclesScan.posAt(ts, tr) : -1;   // o passo da nota (pelo clock; sem ele, pelo ritmo da pista)
-      if (verdict === "livre") spawn(tr, d[1], d[2], "midi", pos >= 0 ? { step: pos } : {});   // com o passo (ex.: o trig 14 do acorde)
+      if (verdict === "livre") spawn(tr, d[1], d[2], "midi", pos >= 0 ? { step: pos, at: ts } : { at: ts });   // com o passo (ex.: o trig 14 do acorde) e a hora da nota
       // notas chegando sem o MIDI Clock: avisa uma vez (sem ele não dá pra saber onde o pattern está)
       if (!clockWarned && now() - clock.tickT > 3 && (noClockSince ||= now()) && now() - noClockSince > 4) { clockWarned = true; if (!show) toast("As notas do Cycles estão chegando, mas o MIDI Clock não. No Cycles: [SETTINGS] → MIDI → SYNC → CLK OUT = ON."); log("aviso: notas sem MIDI Clock (ligue CLK OUT no Cycles)"); }
       const fmT = window.CyclesFM && window.CyclesFM.tracks[tr];

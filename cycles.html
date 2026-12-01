@@ -18,7 +18,7 @@
 
   <link rel="preload" href="fonts/anton/Anton-Regular.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="preload" href="fonts/shrikhand/Shrikhand-Regular.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="stylesheet" href="css/cycles.css?v=80" />
+  <link rel="stylesheet" href="css/cycles.css?v=81" />
 </head>
 <body>
   <header class="bar">
@@ -120,7 +120,7 @@
         <label><span id="scn-speed-lbl">Velocidade</span> <input type="range" id="scn-speed" min="0.2" max="3" step="0.1" value="1" /><output for="scn-speed">1.0×</output></label>
         <label>Perspectiva <input type="range" id="scn-persp" min="0.5" max="2.5" step="0.05" value="1" /><output for="scn-persp">1.00×</output></label>
         <div class="seg only-s7" id="scn-text" role="group" aria-label="Qual acorde aparece no teclado (tecla T)">
-          <button data-t="musica" type="button" title="O acorde da música: Dó menor; no trig 14 do Cycles (passo 14 do compasso, pelo MIDI Clock) ou com a nota Si♭, Si♭ maior. O SHAPE abre ou inverte o acorde">Dó m · Si♭ no 14</button>
+          <button data-t="musica" type="button" title="A harmonia da apresentação, fixa: trigs 1, 4 e 8 = Dó menor; trig 14 = Si♭ maior (reconhecido pelo ritmo do acorde: é o que vem depois do intervalo de 6 passos). A nota, o PITCH, o SWEEP e o som não mudam o acorde; o SHAPE só abre ou inverte">Dó m · Si♭ no 14</button>
           <button data-t="knob" type="button" title="O tipo de acorde vem do knob SHAPE do Cycles (os 38 do manual), a nota do trig e o PITCH da pista">SHAPE do Cycles</button>
         </div>
         <label class="only-s7 scn-msg">Lineup <input id="scn-msg" type="text" maxlength="160" autocomplete="off" spellcheck="false" placeholder="THALES, MARILIN (MG), BENO (RJ), TOMÉ, VICENTE DE CASTRO" aria-label="Nomes do lineup, separados por vírgula: trocam no kick depois de cada troca de cor" /></label>
@@ -323,13 +323,13 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="js/cycles-analise.js?v=80"></script>
-  <script src="js/p2-ouvido.js?v=80"></script>
-  <script src="js/pattern-scan.js?v=80"></script>
-  <script src="js/fm-engine.js?v=80"></script>
-  <script src="js/fm-figures.js?v=80"></script>
-  <script src="js/cycles.js?v=80"></script>
-  <script src="js/fm-panel.js?v=80"></script>
-  <script type="module" src="js/projeto2.js?v=80"></script>
+  <script src="js/cycles-analise.js?v=81"></script>
+  <script src="js/p2-ouvido.js?v=81"></script>
+  <script src="js/pattern-scan.js?v=81"></script>
+  <script src="js/fm-engine.js?v=81"></script>
+  <script src="js/fm-figures.js?v=81"></script>
+  <script src="js/cycles.js?v=81"></script>
+  <script src="js/fm-panel.js?v=81"></script>
+  <script type="module" src="js/projeto2.js?v=81"></script>
 </body>
 </html>

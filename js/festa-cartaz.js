@@ -10,8 +10,9 @@
    teclado vira no acorde, a onda anda no baixo, a moldura anda no hi-hat).
    - CHORD  O TECLADO aparece inteiro no primeiro acorde (o amarelo, o creme, a moldura e o papel), e
             cada ataque afunda e acende as teclas do acorde, na hora, com um tranco no teclado.
-            Acorde da música (padrão): DÓ MENOR; no trig 14 do Cycles (passo 14 do compasso, pelo MIDI
-            Clock) ou com a nota Si♭, SI♭ MAIOR. Ou (tecla T) o acorde do knob SHAPE do Cycles (os 38
+            Acorde da apresentação (padrão, fixo): trigs 1, 4 e 8 = DÓ MENOR; trig 14 = SI♭ MAIOR — o 14 é
+            reconhecido pelo ritmo do acorde (o que vem depois do intervalo de 6 passos); nota, PITCH, SWEEP
+            e som não mudam o acorde. Ou (tecla T) o acorde do knob SHAPE do Cycles (os 38
             do manual) + a nota do trig + o PITCH. COLOR cor das teclas tocadas · SHAPE (na música)
             abre/inverte o acorde · SWEEP o tranco (afunda, esquerda, direita, inclina, torce) e de onde
             as teclas chegam · CONTOUR rebote do tranco · DISTORTION teclas tortas · DECAY quanto o
@@ -166,6 +167,7 @@ export function createFestaPoster(canvas, opts = {}) {
     kOn = new Uint8Array(NK); kIn = new Float32Array(NK).fill(-9); kOut = new Float32Array(NK).fill(-9);
     press = new Float32Array(NK).fill(-9); pressEnd = new Float32Array(NK).fill(-9); pressB = new Float32Array(NK).fill(-9); pressBEnd = new Float32Array(NK).fill(-9); pressV = 1;
     chordName = ''; chordNotes = []; hlCol = 0; keyFrom = 0; keyTiltA = new Float32Array(NK); pressLife = 0.45; lastChordT = -99; kbHitT = -9; kbHitV = 0; kbDir = 0; kbEl = 0;
+    CH_ON.length = 0; lastBb = false;
     pal = 0; curPal = PALS[0]; palFrom = PALS[0]; palMixT = -9; palDur = 0.15; palShown = 0; tr = null; misreg = 0; misregT = 0;
     FO = units(9); fOrdF = orderOf(9, 0); rankF = new Int8Array(9); for (let r = 0; r < 9; r++) rankF[fOrdF[r]] = r; hopT = new Float32Array(9).fill(-9); hopI = -1; hopShape = 0; hopDur = 0.25; hopEl = 0; fortCol = 0; fortSk = 0;
     waveA = 1; waveAT = 1; waveShape = 0; waveDir = 1; wavePh = 0; wavePhT = 0; waveTrem = 0; waveK = 1; lineFrom = 0; lineSoft = 0; orb = 0; orbMode = 0; orbDir = 1; orbAng = 0; orbAngT = 0; orbK = 6; bx = 0; by = 0; bvx = 0; bvy = 0; btrem = 0;
@@ -217,10 +219,29 @@ export function createFestaPoster(canvas, opts = {}) {
       const shRaw = Number.isFinite(c.rawShape) ? c.rawShape : Math.round(clamp(c.shape, 0, 1) * 127), ci = clamp(Math.floor(shRaw * CHORDS.length / 128), 0, CHORDS.length - 1);
       return { name: NOTE[((note % 12) + 12) % 12] + ' ' + CHORDS[ci][0], notes: CHORDS[ci][1].map((s) => note + s) };
     }
-    // a música: Dó menor; no trig 14 (ou com a nota Si♭), Si♭ maior. O SHAPE abre/inverte.
-    const st = Number.isFinite(c.step) ? c.step % 16 : stepInBar(), pc = ((note % 12) + 12) % 12, c0 = note - pc, bb = st === 13 || pc === 10;
-    const root = bb ? c0 - 2 + (pc === 10 ? 12 : 0) : c0;
-    return { name: bb ? 'B♭ maior' : 'C menor', notes: voicing(bb ? [root, root + 4, root + 7] : [root, root + 3, root + 7], st5(c.shape)) };
+    // A HARMONIA DA APRESENTAÇÃO (fixa, automática): trigs 1, 4 e 8 = Dó menor; trig 14 = Si♭ maior — sempre na
+    // mesma altura, não importa a nota, o PITCH, o SWEEP ou o som. O trig 14 é reconhecido pelo RITMO do próprio
+    // acorde: é o único que vem depois de um intervalo de 6 passos (os outros vêm depois de 3 ou 4); no começo
+    // (sem 3 acordes ainda), pelo passo do Pattern Scan / do clock. O SHAPE abre/inverte o acorde.
+    const bb = isBb(c, Number.isFinite(c.at) ? c.at : now());   // pelo tempo musical do trig (previsto ou real), não pela hora em que o visual sai
+    return { name: bb ? 'B♭ maior' : 'C menor', notes: voicing(bb ? [58, 62, 65] : [60, 63, 67], st5(c.shape)) };
+  }
+  const CH_ON = [];   // quando os últimos acordes caíram (um por trig)
+  let lastBb = false;
+  function isBb(c, t) {
+    const sl = beatLen() / 4, prev = CH_ON.length ? CH_ON[CH_ON.length - 1] : -99;
+    if (t - prev < Math.max(0.06, sl * 0.6)) return lastBb;     // a mesma batida (retrig, nota repetida): o mesmo acorde
+    if (t - prev > 4 * 4 * beatLen()) CH_ON.length = 0;          // depois de uma pausa longa, recomeça a contar
+    CH_ON.push(t); if (CH_ON.length > 6) CH_ON.shift();
+    const n = CH_ON.length;
+    if (n >= 4) {   // o intervalo até este acorde contra os 3 de antes: o de 6 passos é bem maior que os de 3 e 4
+      const g = CH_ON[n - 1] - CH_ON[n - 2], before = Math.max(CH_ON[n - 2] - CH_ON[n - 3], CH_ON[n - 3] - CH_ON[n - 4], n >= 5 ? CH_ON[n - 4] - CH_ON[n - 5] : 0);
+      lastBb = g >= before * 1.4;
+    } else {   // a 1ª volta (menos de 4 acordes): pelo passo
+      const st = Number.isFinite(c.step) ? c.step % 16 : stepInBar();
+      lastBb = st === 13;
+    }
+    return lastBb;
   }
 
   // ---------- instrumentos ----------
