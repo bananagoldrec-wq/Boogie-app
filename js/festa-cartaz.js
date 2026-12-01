@@ -36,6 +36,10 @@
             a cada nota; com 8, o "05 anos" entra letra por letra e anda na órbita. COLOR sentido ·
             SHAPE forma da onda · SWEEP de onde a linha se desenha (e a órbita) · CONTOUR maciez ·
             DISTORTION tremor · DECAY quanto dura
+   ATO FINAL: a música termina só no acorde e o Cycles para (STOP pelo MIDI; sem MIDI Clock, 2,5 s de
+            silêncio total) → o teclado se despedaça: a rachadura sai das teclas do último acorde e corre
+            pelo teclado, cada tecla vira pedaços que saltam, giram, viram em 3D e caem; a moldura cai em
+            barras; o resto sai junto. No PLAY de novo, o 1º acorde traz o teclado inteiro.
    Delay/reverb: as mesmas coisas, mais fracas (não montam nada). LFO: posição, giro, escala,
    inclinação, ondas, cor, gravidade, teclas, espaçamento, granulado.
 
@@ -169,12 +173,17 @@ export function createFestaPoster(canvas, opts = {}) {
     TT = units(NT); LI = units(NL); FR = units(5); BA = units(6);
     last = { kick: -99, bass: -99, chord: -99, snare: -99, hat: -99, perc: -99 }; leaveT = { kick: 0, bass: 0, chord: 0, snare: 0, hat: 0, perc: 0 };
     for (const p of PT) p.on = false;
+    crash = null; crashPending = false; rec = null;
   }
 
   // ---------- tempo da música ----------
   const beatLen = () => 60 / (bpm || (FM() && FM().bpm()) || 120);
   // o play do Cycles (MIDI Clock): FESTA LÁ EM CIMA é a primeira coisa a aparecer
-  function clock() { /* o passo vem do Pattern Scan (c.step) ou do motor (FM.transportState) */ }
+  // ATO FINAL: o STOP do Cycles (pelo MIDI) com o teclado na tela → o teclado se despedaça e cai
+  function clock(m) { if (m && m.kind === 'transport' && m.state === 'stop') shatterNow(); }
+  let crash = null, crashPending = false, rec = null;
+  const keysOnScreen = () => { for (let i = 0; i < NK; i++) if (kOn[i]) return true; return false; };
+  function shatterNow() { if (!crash && keysOnScreen()) crashPending = true; }
   let fDur = 0.08, fWob = 0, fSk = 0;   // a chegada de cada letra de FESTA (DECAY, CONTOUR, DISTORTION do kick)
   const TITLES = () => 2 + names.length;   // 0 = FESTA LÁ EM CIMA, 1 = FORTALEZA, 2… = o lineup
   const nameOf = (i) => (i <= 0 ? 'FESTA LÁ EM CIMA' : i === 1 ? 'FORTALEZA' : names[(i - 2) % names.length]);
@@ -550,6 +559,7 @@ export function createFestaPoster(canvas, opts = {}) {
       P3(s0 - tl, -hw + dv, h, 4); P3(s1 - tl, -hw + dv, h, 5); P3(s1 + tl, hw + dv, h, 6); P3(s0 + tl, hw + dv, h, 7);
       g.fillStyle = sideOfCol(kc, P); block(g, 4);
       g.fillStyle = kc; g.beginPath(); g.moveTo(QX[4], QY[4]); g.lineTo(QX[5], QY[5]); g.lineTo(QX[6], QY[6]); g.lineTo(QX[7], QY[7]); g.closePath(); g.fill(); g.stroke();
+      if (rec) rec.push({ top: [QX[4], QY[4], QX[5], QY[5], QX[6], QY[6], QX[7], QY[7]], ex: QX[0] - QX[4], ey: QY[0] - QY[4], col: kc, side: sideOfCol(kc, P), line: dk, pressed: down > 0.3, black: false });
     }
     // as pretas: mais altas, por cima das brancas; as do acorde afundam e acendem
     for (let q = 1; q < N; q++) {
@@ -562,6 +572,7 @@ export function createFestaPoster(canvas, opts = {}) {
       P3(s - bwid, -hw, h1, 4); P3(s + bwid, -hw, h1, 5); P3(s + bwid, hw * 0.15, h1, 6); P3(s - bwid, hw * 0.15, h1, 7);
       g.fillStyle = sideOfCol(bc, { ink: P.cream }); block(g, 4);
       g.fillStyle = bc; g.beginPath(); g.moveTo(QX[4], QY[4]); g.lineTo(QX[5], QY[5]); g.lineTo(QX[6], QY[6]); g.lineTo(QX[7], QY[7]); g.closePath(); g.fill(); g.stroke();
+      if (rec) rec.push({ top: [QX[4], QY[4], QX[5], QY[5], QX[6], QY[6], QX[7], QY[7]], ex: QX[0] - QX[4], ey: QY[0] - QY[4], col: bc, side: sideOfCol(bc, { ink: P.cream }), line: dk, pressed: dn > 0.3, black: true });
     }
     g.globalAlpha = 1;
   }
@@ -577,7 +588,9 @@ export function createFestaPoster(canvas, opts = {}) {
     const pw = L0.pw, ph = L0.ph, D = S.DPR, cw = Math.max(2, Math.round(pw * D)), chh = Math.max(2, Math.round(ph * D));
     if (PC.width !== cw || PC.height !== chh) { PC.width = cw; PC.height = chh; pctx = PC.getContext('2d'); }
     pctx.setTransform(D, 0, 0, D, 0, 0);
+    if (crashPending) rec = [];
     panelContent(P, t, pw, ph, vis);
+    if (crashPending) { crashPending = false; buildCrash(t, P); rec = null; }
     ctx.drawImage(PC, 0, 0, cw, chh, L0.px, L0.py, pw, ph);
     // a moldura (vem com o teclado): os quatro lados se desenham rápido
     const lw = Math.max(1.5, Math.min(L0.W, L0.H) * 0.0056), x0 = L0.px, y0 = L0.py, x1 = x0 + pw, y1 = y0 + ph;
@@ -605,6 +618,81 @@ export function createFestaPoster(canvas, opts = {}) {
         ctx.restore();
       }
       ctx.globalAlpha = 1;
+    }
+  }
+  // o teclado vira pedaços: cada branca em 2 ou 3 (cortes tortos), as pretas inteiras; a moldura em barras.
+  // A rachadura sai das teclas do último acorde e corre pelo teclado; cada pedaço salta, gira, vira em 3D e cai.
+  function buildCrash(t, P) {
+    const ox = L0.px, oy = L0.py, pieces = [], sc = L0.H / 720, span = Math.hypot(L0.pw, L0.ph);
+    const cen = (a) => [(a[0] + a[2] + a[4] + a[6]) / 4, (a[1] + a[3] + a[5] + a[7]) / 4];
+    let cx = 0, cy = 0, cn = 0; for (const k of rec) if (k.pressed) { const c = cen(k.top); cx += c[0]; cy += c[1]; cn++; }
+    if (cn) { cx = cx / cn + ox; cy = cy / cn + oy; } else { cx = ox + L0.pw * 0.45; cy = oy + L0.ph * 0.35; }
+    const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    const piece = (poly, k, extra) => {
+      const c = [0, 0]; for (const q of poly) { c[0] += q[0] / poly.length; c[1] += q[1] / poly.length; }
+      const dx = c[0] - cx, dy = c[1] - cy, d = Math.hypot(dx, dy) || 1, sp = (140 + R() * 260) * sc;
+      pieces.push({ pts: poly.map((q) => [q[0] - c[0], q[1] - c[1]]), c, vx: dx / d * sp + (R() - 0.5) * 60 * sc, vy: dy / d * sp * 0.4 - (260 + R() * 380) * sc,
+        w: (R() - 0.5) * 9, fs: (R() - 0.5) * 12, delay: 0.04 + d / span * 0.5, col: k.col, side: k.side, line: k.line, ex: k.ex, ey: k.ey, broke: false, ...extra });
+    };
+    for (const k of rec) {
+      const T = []; for (let i = 0; i < 4; i++) T.push([k.top[i * 2] + ox, k.top[i * 2 + 1] + oy]);
+      if (k.black) { piece(T, k); continue; }
+      const n = 2 + (R() < 0.45 ? 1 : 0); let f0 = 0, g0 = 0;   // corta ao longo da tecla (da ponta de trás até a da frente)
+      for (let j = 1; j <= n; j++) {
+        const f1 = j === n ? 1 : j / n + (R() - 0.5) * 0.18, g1 = j === n ? 1 : clamp(f1 + (R() - 0.5) * 0.25, 0.05, 0.95);
+        piece([lerp(T[0], T[3], f0), lerp(T[1], T[2], g0), lerp(T[1], T[2], g1), lerp(T[0], T[3], f1)], k);
+        f0 = f1; g0 = g1;
+      }
+    }
+    // a moldura: cada lado em 3 barras
+    const lw = Math.max(1.5, Math.min(L0.W, L0.H) * 0.0056), x0 = ox, y0 = oy, x1 = ox + L0.pw, y1 = oy + L0.ph, dk = dark(P);
+    for (const [ax, ay, bx2, by2] of [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]]) {
+      for (let j = 0; j < 3; j++) {
+        const a = [ax + (bx2 - ax) * j / 3, ay + (by2 - ay) * j / 3], b = [ax + (bx2 - ax) * (j + 1) / 3, ay + (by2 - ay) * (j + 1) / 3], nx = -(b[1] - a[1]), ny = b[0] - a[0], nl = Math.hypot(nx, ny) || 1, h2 = lw / 2;
+        piece([[a[0] + nx / nl * h2, a[1] + ny / nl * h2], [b[0] + nx / nl * h2, b[1] + ny / nl * h2], [b[0] - nx / nl * h2, b[1] - ny / nl * h2], [a[0] - nx / nl * h2, a[1] - ny / nl * h2]],
+          { col: dk, side: dk, line: dk, ex: 0, ey: 0 }, { bar: true });
+      }
+    }
+    crash = { t0: t, pieces, g: 2300 * sc, clearAt: t + 0.45, cleared: false };
+    for (let id = 0; id < NK; id++) { kOn[id] = 0; kOut[id] = t - 1; }   // o teclado inteiro vira os pedaços (some na hora)
+    while (FR.n) remove(FR, t);                                              // a moldura cai e o papel se apaga
+    for (const p of PT) p.on = false;
+  }
+  function drawCrash(ctx, t) {
+    let alive = 0;
+    // o resto que ainda estava na tela sai junto: o fim fica limpo (só o fundo)
+    if (!crash.cleared && t >= crash.clearAt) {
+      crash.cleared = true;
+      while (TT.n) remove(TT, t); while (FO.n) remove(FO, t); while (BA.n) remove(BA, t); while (LI.n) remove(LI, t); while (SG.n) remove(SG, t);
+      grainL = 0; shocks = []; if (nameI > 0) { prevI = -2; nameI = 0; }
+    }
+    for (const p of crash.pieces) {
+      const tau = t - crash.t0 - p.delay;
+      let x = p.c[0], y = p.c[1], rot = 0, fl = 1;
+      if (tau < 0) { const sh = (1 + tau / p.delay) * 1.6; x += Math.sin(t * 70 + p.c[1]) * sh; y += Math.cos(t * 63 + p.c[0]) * sh; }   // treme antes de quebrar
+      else {
+        if (!p.broke) { p.broke = true; burst(p.c[0], p.c[1], t, p.col); }
+        x += p.vx * tau; y += p.vy * tau + 0.5 * crash.g * tau * tau; rot = p.w * tau; fl = Math.cos(p.fs * tau);
+      }
+      if (y > L0.H + 300) continue;
+      alive++;
+      const back = fl < 0, ax = Math.max(0.06, Math.abs(fl));
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(ax, 1);
+      if (p.ex || p.ey) { ctx.beginPath(); p.pts.forEach((q, i) => (i ? ctx.lineTo(q[0] + p.ex, q[1] + p.ey) : ctx.moveTo(q[0] + p.ex, q[1] + p.ey))); ctx.closePath(); ctx.fillStyle = p.side; ctx.fill(); }   // o volume (lateral)
+      ctx.beginPath(); p.pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath();
+      ctx.fillStyle = back ? p.side : p.col; ctx.fill();
+      if (!p.bar) { ctx.lineWidth = Math.max(1, L0.H * 0.0016); ctx.strokeStyle = p.line; ctx.stroke(); }
+      if (tau >= 0 && tau < 0.07) { ctx.globalAlpha = 1 - tau / 0.07; ctx.fillStyle = '#fffbe8'; ctx.fill(); }   // o estalo da quebra
+      ctx.restore();
+    }
+    if (!alive) crash = null;
+  }
+  // poeira de tinta no estalo de cada pedaço
+  function burst(x, y, t, col) {
+    for (let i = 0; i < 2; i++) {
+      const p = PT.find((q) => !q.on); if (!p) return;
+      const a = R() * TAU, sp = 60 + R() * 140;
+      p.on = true; p.born = t; p.life = 0.5 + R() * 0.5; p.kind = 0; p.mode = 0; p.x = x; p.y = y; p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp - 60; p.s = 2 + R() * 3; p.vib = 0; p.c = (R() * 4) | 0; p.rot = 0; p.ph = 0;
     }
   }
   // FORTALEZA (perc), em bloco 3D boiando na onda: cada letra entra carimbada; pronta, cada perc faz uma pular
@@ -734,7 +822,10 @@ export function createFestaPoster(canvas, opts = {}) {
     drawTitle(ctx, P, t, vis);
     drawDust(ctx, P, t, dt, vis);
     drawBadge(ctx, P, t, dt);
+    if (crash) drawCrash(ctx, t);
     ctx.restore();
+    // sem MIDI Clock (não chega o STOP): silêncio total de 2,5 s com o teclado na tela também é o fim
+    if (!crash && !crashPending && keysOnScreen()) { const fm = FM(), T = fm && fm.transportState ? fm.transportState() : null; if (!(T && now() - T.lastT < 2) && Object.values(last).every((x) => t - x > 2.5)) shatterNow(); }
     // o granulado da risografia (vem com o hi-hat)
     const ga = grainL * 0.9 + Math.min(0.1, (vis.frag || 0) * 0.3);
     if (ga > 0.01) { ctx.fillStyle = grainPat || (grainPat = ctx.createPattern(grain, 'repeat')); ctx.globalAlpha = Math.min(1, ga); ctx.fillRect(0, 0, S.W, S.H); ctx.globalAlpha = 1; }
