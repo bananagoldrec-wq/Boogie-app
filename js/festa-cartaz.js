@@ -18,8 +18,8 @@
             acorde fica apertado (e enquanto o trig segura)
    - KICK   O TÍTULO: FESTA LÁ EM CIMA se forma no kick, uma letra por batida; cada kick dá um soco
             nas letras e muda o ângulo da câmera. Com FESTA LÁ EM CIMA inteiro e o BAIXO tocando, depois
-            de cada troca de cor (caixa), o próximo kick troca pelo próximo nome do LINEUP; o baixo saiu,
-            volta FESTA LÁ EM CIMA. COLOR o jeito da letra (chapada, contorno, impressão dupla, listrada, pontilhada) ·
+            de cada troca de cor (caixa), o próximo kick troca a palavra: FESTA LÁ EM CIMA → FORTALEZA →
+            os nomes do LINEUP → de novo; o baixo saiu, volta FESTA LÁ EM CIMA. COLOR o jeito da letra (chapada, contorno, impressão dupla, listrada, pontilhada) ·
             SHAPE o soco (cresce, estica, inclina, onda, escorre) · SWEEP a ordem das letras · CONTOUR
             rebote · DISTORTION letras fatiadas · DECAY quanto dura
    - SNARE  AS CORES: cada caixa troca a tinta do cartaz, rápido. SHAPE a forma (mancha, faixa,
@@ -158,7 +158,7 @@ export function createFestaPoster(canvas, opts = {}) {
   function reset() {
     counts = { kicks: 0, basses: 0, hats: 0, snares: 0, percs: 0, chords: 0, echoes: 0, names: 0, notes: 0, colors: 0 };
     parseLineup();
-    tStyle = 0; dType = 0; shocks = []; nameI = -1; prevI = -2; swT = -9; armed = false; nSw = 0; nSeed = 0; camI = 0; camYawT = CAM[0][0]; camPitchT = CAM[0][1];
+    tStyle = 0; dType = 0; shocks = []; nameI = 0; prevI = -2; swT = -9; armed = false; nSw = 0; nSeed = 0; camI = 0; camYawT = CAM[0][0]; camPitchT = CAM[0][1];
     kOn = new Uint8Array(NK); kIn = new Float32Array(NK).fill(-9); kOut = new Float32Array(NK).fill(-9);
     press = new Float32Array(NK).fill(-9); pressEnd = new Float32Array(NK).fill(-9); pressB = new Float32Array(NK).fill(-9); pressBEnd = new Float32Array(NK).fill(-9); pressV = 1;
     chordName = ''; chordNotes = []; hlCol = 0; keyFrom = 0; keyTiltA = new Float32Array(NK); pressLife = 0.45; lastChordT = -99; kbHitT = -9; kbHitV = 0; kbDir = 0; kbEl = 0;
@@ -176,7 +176,8 @@ export function createFestaPoster(canvas, opts = {}) {
   // o play do Cycles (MIDI Clock): FESTA LÁ EM CIMA é a primeira coisa a aparecer
   function clock() { /* o passo vem do Pattern Scan (c.step) ou do motor (FM.transportState) */ }
   let fDur = 0.08, fWob = 0, fSk = 0;   // a chegada de cada letra de FESTA (DECAY, CONTOUR, DISTORTION do kick)
-  const nameOf = (i) => (i < 0 ? 'FESTA LÁ EM CIMA' : names[i % names.length]);
+  const TITLES = () => 2 + names.length;   // 0 = FESTA LÁ EM CIMA, 1 = FORTALEZA, 2… = o lineup
+  const nameOf = (i) => (i <= 0 ? 'FESTA LÁ EM CIMA' : i === 1 ? 'FORTALEZA' : names[(i - 2) % names.length]);
   const bassIn = (t) => t - last.bass < clamp(16 * beatLen(), 6, 12);
   // em que passo (0–15) do compasso estamos, pelo MIDI Clock (−1 sem clock)
   function stepInBar() {
@@ -219,9 +220,9 @@ export function createFestaPoster(canvas, opts = {}) {
     tStyle = st5(c.color); dType = st5(c.shape);
     fDur = ANC(c.decay, [0.04, 0.06, 0.09, 0.15, 0.25]); fWob = c.contour; fSk = c.dist;
     // FESTA LÁ EM CIMA se forma no kick: uma letra por batida (na ordem do SWEEP)
-    if (TT.n < NT) { if (TT.n === 0) { nameI = -1; prevI = -2; nSw = st5(c.sweep); nSeed = (R() * 97) | 0; } add(TT, t); }
+    if (TT.n < NT) { if (TT.n === 0) { nameI = 0; prevI = -2; nSw = st5(c.sweep); nSeed = (R() * 97) | 0; } add(TT, t); }
     // o lineup só entra com FESTA LÁ EM CIMA inteiro e com o baixo tocando: depois de cada troca de cor, o kick troca o nome
-    else if (armed && bassIn(t)) { prevI = nameI; nameI = nameI < 0 ? 0 : (nameI + 1) % names.length; swT = t; armed = false; nSw = st5(c.sweep); nSeed = (R() * 97) | 0; counts.names++; }
+    else if (armed && bassIn(t)) { prevI = nameI; nameI = (nameI + 1) % TITLES(); swT = t; armed = false; nSw = st5(c.sweep); nSeed = (R() * 97) | 0; counts.names++; }
     shocks.push({ t0: t, v: (0.6 + 0.4 * v) * intensity, dir: st5(c.sweep), el: c.contour, life: ANC(c.decay, [0.08, 0.14, 0.22, 0.36, 0.6]), frag: c.dist }); if (shocks.length > 4) shocks.shift();
     camI = (camI + 1) % CAM.length; camYawT = CAM[camI][0]; camPitchT = CAM[camI][1];   // a câmera muda de ângulo na batida
   }
@@ -313,7 +314,7 @@ export function createFestaPoster(canvas, opts = {}) {
     const idle = clamp(16 * beatLen(), 6, 12), step = 0.25 * beatLen();
     const go = (role, fn) => { if (t - last[role] > idle && t - leaveT[role] > step) { leaveT[role] = t; fn(); } };
     // o baixo saiu: volta FESTA LÁ EM CIMA; tudo calado: o título sai
-    if (nameI >= 0 && (!bassIn(t) || t - last.kick > idle)) { prevI = nameI; nameI = -1; swT = t; armed = false; }
+    if (nameI > 0 && (!bassIn(t) || t - last.kick > idle)) { prevI = nameI; nameI = 0; swT = t; armed = false; }
     go('kick', () => remove(TT, t));                         // o kick saiu: FESTA LÁ EM CIMA se desfaz, letra por letra
     go('bass', () => { if (!remove(BA, t)) remove(LI, t); });
     go('chord', () => { for (let id = 0; id < NK; id++) if (kOn[id]) { kOn[id] = 0; kOut[id] = t; } while (FR.n) remove(FR, t); });
@@ -407,7 +408,7 @@ export function createFestaPoster(canvas, opts = {}) {
   function drawTitle(ctx, P, t, vis) {
     let any = false; for (let i = 0; i < NT; i++) if (shown(TT, i, t, fDur) > 0) { any = true; break; }
     if (!any) return;
-    const pres = 1, dep3 = L0.th * 0.07 * persp, sw = t - swT, festa = nameI < 0;
+    const pres = 1, dep3 = L0.th * 0.07 * persp, sw = t - swT, festa = nameI === 0;
     nameLetters(ctx, nameOf(nameI), letters);
     const n = letters.length, stg = Math.min(0.02, 0.14 / Math.max(1, n));
     const oldOn = prevI > -2 && sw < 0.12;
