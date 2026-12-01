@@ -295,7 +295,9 @@ body:not(.has-ctl) .only-ctl{display:none!important}
 #sync-meter{white-space:pre;overflow-x:auto;margin-bottom:8px}
 /* Pattern Scan: a grade dos trigs (6 pistas × 16 passos) */
 .scan-grid{display:flex;flex-direction:column;gap:4px;margin:8px 0;overflow-x:auto}
-.scan-row{display:grid;grid-template-columns:28px 52px repeat(16,minmax(22px,1fr));gap:3px;align-items:center;min-width:520px}
+.scan-row{display:grid;grid-template-columns:24px 48px repeat(16,minmax(15px,1fr));gap:3px;align-items:center}
+#scan-sec .row{flex-wrap:wrap;gap:8px}
+@media (max-width:560px){.scan-row{grid-template-columns:22px repeat(16,minmax(14px,1fr));gap:2px}.scan-row small{display:none}.scan-row button{font-size:9px;height:24px}}
 .scan-row b{font-size:12px}.scan-row small{font-size:10px;opacity:.7;overflow:hidden;text-overflow:ellipsis}
 .scan-row button{height:26px;padding:0;border-radius:5px;border:1px solid var(--line);background:var(--panel-2);color:inherit;font:600 10px/1 ui-monospace,Menlo,monospace;cursor:pointer}
 .scan-row button:nth-child(4n+3){box-shadow:inset 2px 0 0 rgba(127,127,127,.35)}
