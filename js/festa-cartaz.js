@@ -204,7 +204,7 @@ export function createFestaPoster(canvas, opts = {}) {
       p.on = true; p.born = t; p.life = life * (0.7 + R() * 0.6); p.kind = kind; p.mode = mode5; p.x = src.x + (R() - 0.5) * src.h * 0.6; p.y = src.y - src.h * (0.2 + R() * 0.6);
       const a = R() * TAU, sp = (14 + R() * 40) * (1 + c.dist * 1.5);
       p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; if (mode5 === 1) { p.vx *= 0.3; p.vy = -Math.abs(p.vy) - 18; } else if (mode5 === 2) { p.vx = (R() < 0.5 ? -1 : 1) * (30 + R() * 50); p.vy *= 0.2; } else if (mode5 === 3) { p.ox = p.x; p.oy = p.y; p.ang = a; p.rad = 3; }
-      p.s = (1.4 + R() * 2.2) * (1 + c.shape * 1.4); p.vib = c.contour; p.c = (R() * 4) | 0; p.rot = R() * TAU; p.ph = R() * TAU;
+      p.s = (1.8 + R() * 2.8) * (1 + c.shape * 1.4); p.vib = c.contour; p.c = (kind + ((R() * 2) | 0)) % 4; p.rot = R() * TAU; p.ph = R() * TAU;
     }
   }
   function perc(v, c) {
@@ -558,8 +558,8 @@ export function createFestaPoster(canvas, opts = {}) {
       const grow = soft(Math.min(1, a * 2.2)), fade = a < 0.6 ? 1 : 1 - soft((a - 0.6) / 0.4), r = b.r * (0.4 + 0.6 * grow), col = [P.yel, P.blu, P.grn, P.p2][b.c];
       ctx.save(); ctx.globalAlpha = 0.85 * fade; ctx.translate(b.x, b.y); ctx.rotate(b.rot + Math.sin((t - b.born) * 1.3) * b.wob * 0.3); if (b.sk > 0.05) ctx.transform(1, 0, -b.sk * 0.5, 1, 0, 0);
       ctx.fillStyle = col; ctx.strokeStyle = col; ctx.beginPath();
-      if (b.kind === 0) { ctx.arc(0, 0, r, 0, TAU); ctx.fill(); }                                                                    // mancha redonda
-      else if (b.kind === 1) { ctx.lineWidth = r * 0.22; ctx.arc(0, 0, r * 0.85, 0, TAU); ctx.stroke(); }                            // anel
+      if (b.kind === 0) { if (b.wob > 0.05) { for (let i = 0; i <= 32; i++) { const aa = i / 32 * TAU, rr = r * (1 + (0.06 + 0.22 * b.wob) * Math.sin(aa * 3 + (t - b.born) * 1.7) * Math.cos(aa * 2 - (t - b.born))); ctx.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr); } ctx.closePath(); } else ctx.arc(0, 0, r, 0, TAU); ctx.fill(); }   // mancha redonda (CONTOUR: a borda escorre)
+      else if (b.kind === 1) { ctx.lineWidth = r * (0.22 + 0.18 * b.wob * (0.5 + 0.5 * Math.sin((t - b.born) * 2.2))); ctx.arc(0, 0, r * 0.85, 0, TAU); ctx.stroke(); }   // anel (CONTOUR: respira)
       else if (b.kind === 2) { ctx.moveTo(0, -r * 1.3); ctx.bezierCurveTo(r * 0.9, -r * 0.2, r * 0.8, r, 0, r); ctx.bezierCurveTo(-r * 0.8, r, -r * 0.9, -r * 0.2, 0, -r * 1.3); ctx.fill(); }   // gota
       else if (b.kind === 3) { ctx.arc(0, 0, r, Math.PI * 0.1, Math.PI * 1.1); ctx.closePath(); ctx.fill(); }                        // meia-lua
       else { for (let i = 0; i <= 24; i++) { const aa = i / 24 * TAU, rr = r * (1 + 0.18 * Math.sin(aa * 5 + (t - b.born) * 2)); ctx.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr); } ctx.closePath(); ctx.fill(); }   // mancha que respira
