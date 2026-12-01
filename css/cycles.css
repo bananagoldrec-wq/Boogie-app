@@ -38,6 +38,7 @@ button,select,input{font:inherit;color:inherit}
 .btn{border:1px solid var(--line);background:var(--panel-2);border-radius:8px;padding:7px 12px;cursor:pointer;white-space:nowrap}
 .btn:hover{border-color:#44444f}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.btn.rec-on{background:#c62f2f;border-color:#c62f2f;color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
 .btn.on{border-color:var(--accent);color:var(--accent)}
 .btn.icon{padding:7px 10px;line-height:1}
 .btn.small{padding:4px 9px;font-size:12px}

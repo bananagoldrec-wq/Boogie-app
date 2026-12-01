@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 82;
+  const APP_VERSION = 83;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -2122,9 +2122,106 @@
     document.querySelectorAll("#seg-mode button").forEach((b) => b.classList.toggle("on", b.dataset.v === m));
   }
 
+  // ---------- gravar o vídeo ----------
+  // O que está no palco (a sessão aberta; nas travessias, os dois mundos com a janela e a moldura) é copiado
+  // a cada quadro num canvas de gravação; o som vem da entrada de Áudio (o Cycles na entrada de linha) ou da
+  // Música de teste. Ao parar, o arquivo vai pros Downloads (MP4 se o navegador gravar MP4; senão WebM).
+  const rec = { mr: null, chunks: [], t0: 0, raf: 0, cv: null, g: null, k: 1, ext: "webm", dest: null, lastUI: 0, audio: "" };
+  function recMime() {
+    // MP4 só com H.264 (abre em qualquer lugar, inclusive no QuickTime); senão WebM
+    const C = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d0028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+    for (const m of C) if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+    return "";
+  }
+  // um recorte de CSS (clip-path) virando caminho de canvas: circle(), polygon(), path(evenodd, '…')
+  function clipOf(css) {
+    if (!css || css === "none") return null;
+    let m = css.match(/circle\(\s*([\d.]+)px\s+at\s+([-\d.]+)px\s+([-\d.]+)px\s*\)/);
+    if (m) { const p = new Path2D(); p.arc(+m[2], +m[3], +m[1], 0, Math.PI * 2); return { p, rule: "nonzero" }; }
+    m = css.match(/^polygon\((.*)\)$/);
+    if (m) { const p = new Path2D(); m[1].split(",").forEach((pt, i) => { const [x, y] = pt.trim().split(/\s+/).map(parseFloat); if (i) p.lineTo(x, y); else p.moveTo(x, y); }); p.closePath(); return { p, rule: "nonzero" }; }
+    m = css.match(/^path\(\s*(?:(evenodd|nonzero)\s*,)?\s*["'](.*)["']\s*\)$/);
+    if (m) return { p: new Path2D(m[2]), rule: m[1] || "nonzero" };
+    return null;
+  }
+  function recFrame() {
+    if (!rec.mr) return;
+    rec.raf = requestAnimationFrame(recFrame);   // (depois da cena desenhar este quadro)
+    const g = rec.g, sr = stage.getBoundingClientRect(), k = rec.k;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, rec.cv.width, rec.cv.height);
+    const layers = [];
+    [...stage.children].forEach((el, i) => {
+      if (el.hidden || !(el.tagName === "CANVAS" || el.classList.contains("morph-ring"))) return;
+      const cs = getComputedStyle(el); if (cs.display === "none" || cs.visibility === "hidden") return;
+      layers.push({ el, cs, i, z: parseInt(el.style.zIndex || cs.zIndex, 10) || 0 });
+    });
+    layers.sort((a, b) => a.z - b.z || a.i - b.i);
+    for (const { el, cs } of layers) {
+      const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+      g.setTransform(k, 0, 0, k, (r.left - sr.left) * k, (r.top - sr.top) * k);
+      const clip = clipOf(el.style.clipPath || cs.clipPath);
+      g.save(); if (clip) g.clip(clip.p, clip.rule); g.globalAlpha = parseFloat(cs.opacity) || 1;
+      if (el.tagName === "CANVAS") { if (el.width && el.height) g.drawImage(el, 0, 0, r.width, r.height); }
+      else { g.fillStyle = cs.backgroundColor; g.fillRect(0, 0, r.width, r.height); }
+      g.restore();
+    }
+    if (now() - rec.lastUI > 0.5) { rec.lastUI = now(); recUI(); }
+  }
+  const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+  function recUI() {
+    const b = $("btn-rec"); if (!b) return;
+    b.classList.toggle("rec-on", !!rec.mr);
+    b.textContent = rec.mr ? "■ Parar " + mmss(now() - rec.t0) : "● Gravar";
+  }
+  function recStart() {
+    if (rec.mr) return;
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { toast("Este navegador não grava vídeo. Use o Chrome ou o Edge."); return; }
+    const sr = stage.getBoundingClientRect(), k = Math.min(window.devicePixelRatio || 1, 2, 1920 / Math.max(1, sr.width));
+    rec.k = k; rec.cv = document.createElement("canvas");
+    rec.cv.width = Math.max(2, Math.round(sr.width * k / 2) * 2); rec.cv.height = Math.max(2, Math.round(sr.height * k / 2) * 2);
+    rec.g = rec.cv.getContext("2d");
+    const tracks = [...rec.cv.captureStream(60).getVideoTracks()];
+    rec.audio = "";
+    if (audio.stream) { tracks.push(...audio.stream.getAudioTracks()); rec.audio = "a entrada de áudio"; }   // o som do Cycles (entrada de linha)
+    else if (music.src && music.el && !music.el.paused && audio.ctx) { rec.dest = audio.ctx.createMediaStreamDestination(); music.src.connect(rec.dest); tracks.push(...rec.dest.stream.getAudioTracks()); rec.audio = "a música"; }
+    const mime = recMime(); rec.ext = mime.includes("mp4") ? "mp4" : "webm";
+    let mr;
+    try { mr = new MediaRecorder(new MediaStream(tracks), { mimeType: mime || undefined, videoBitsPerSecond: 8e6, audioBitsPerSecond: 192e3 }); }
+    catch (e) { toast("Não deu pra começar a gravar: " + (e.message || e)); return; }
+    rec.chunks = [];
+    mr.ondataavailable = (e) => { if (e.data && e.data.size) rec.chunks.push(e.data); };
+    mr.onstop = recSave;
+    rec.mr = mr; rec.t0 = now(); rec.lastUI = 0;
+    mr.start(1000);
+    recFrame(); recUI();
+    const msg = `● Gravando (G ou o botão pra parar) · ${rec.audio ? "com o som d" + rec.audio : "sem som — ligue o Áudio antes de gravar pra ter o som"} · em tela cheia (F) o vídeo sai do tamanho da tela`;
+    if (show) hint("● Gravando (G para parar)", 1500); else toast(msg);
+    log(msg + ` · ${rec.cv.width}×${rec.cv.height} · ${rec.ext.toUpperCase()}`);
+  }
+  function recStop() {
+    if (!rec.mr) return;
+    const mr = rec.mr; rec.mr = null; cancelAnimationFrame(rec.raf);
+    try { mr.stop(); } catch (e) { /* já parou */ }
+    if (rec.dest && music.src) { try { music.src.disconnect(rec.dest); } catch (e) { /* já desligou */ } rec.dest = null; }
+    recUI();
+  }
+  function recSave() {
+    const type = (rec.chunks[0] && rec.chunks[0].type) || (rec.ext === "mp4" ? "video/mp4" : "video/webm");
+    const blob = new Blob(rec.chunks, { type }); rec.chunks = [];
+    const d = new Date(), p2 = (x) => String(x).padStart(2, "0");
+    const name = `cycles-visual-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}h${p2(d.getMinutes())}.${rec.ext}`;
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 8000);
+    const msg = `Vídeo salvo nos Downloads: ${name} (${Math.max(1, Math.round(blob.size / 1e6))} MB)`;
+    if (show) hint("✓ Vídeo salvo", 1500); else toast(msg);
+    log(msg);
+  }
+  const toggleRec = () => (rec.mr ? recStop() : recStart());
+  window.CyclesRec = { start: recStart, stop: recStop, toggle: toggleRec, recording: () => !!rec.mr };
+
   // ---------- modo palco ----------
   let wakeLock = null, hintT = 0, idleT = 0;
-  const SHORTCUTS = "F tela cheia (Esc sai) · X próximo ato · R próxima obra · N nova arte aleatória · M modo · 1–6 trilhas\nC limpar · S salvar imagem · D demo · A áudio · Espaço música · ? atalhos";
+  const SHORTCUTS = "F tela cheia (Esc sai) · G gravar vídeo · X próximo ato · R próxima obra · N nova arte aleatória · M modo · 1–6 trilhas\nC limpar · S salvar imagem · D demo · A áudio · Espaço música · ? atalhos";
 
   function enterShow() {
     if (show) return;
@@ -2199,6 +2296,7 @@
     $("btn-music-pick").addEventListener("click", pickMusic);
     $("inp-music").addEventListener("change", (e) => { if (e.target.files[0]) loadMusic(e.target.files[0]); e.target.value = ""; });
     $("btn-demo").addEventListener("click", toggleDemo);
+    if ($("btn-rec")) $("btn-rec").addEventListener("click", toggleRec);
     $("btn-settings").addEventListener("click", openSheet);
     $("sheet-close").addEventListener("click", closeSheet);
     $("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });
@@ -2248,6 +2346,7 @@
       if (k === "c") { clearCanvas(); if (show) hint("Limpo", 900); }
       else if (k === "s") saveImage();
       else if (k === "f" || k === "enter") show ? leaveShow() : enterShow();
+      else if (k === "g") toggleRec();                                   // gravar o vídeo (também em tela cheia)
       else if (k === "m") { setMode(cycle(["vivo", "rastro", "pintura"], settings.mode)); hint("Modo: " + MODE_NAMES[settings.mode], 1200); }
       else if (k === "d") { toggleDemo(); hint(demo.on ? "Demo ligado" : "Demo desligado", 1200); }
       else if (k === "a") toggleAudio();
