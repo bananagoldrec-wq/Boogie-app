@@ -18,9 +18,9 @@
             as teclas chegam · CONTOUR rebote do tranco · DISTORTION teclas tortas · DECAY quanto o
             acorde fica apertado (e enquanto o trig segura)
    - KICK   O TÍTULO: FESTA LÁ EM CIMA se forma no kick, uma letra por batida; cada kick dá um soco
-            nas letras e muda o ângulo da câmera. Com FESTA LÁ EM CIMA inteiro e o BAIXO tocando, depois
-            de cada troca de cor (caixa), o próximo kick troca a palavra: FESTA LÁ EM CIMA → FORTALEZA →
-            os nomes do LINEUP → de novo; o baixo saiu, volta FESTA LÁ EM CIMA. COLOR o jeito da letra (chapada, contorno, impressão dupla, listrada, pontilhada) ·
+            nas letras e muda o ângulo da câmera. Com FESTA LÁ EM CIMA inteiro e o BAIXO tocando, a
+            palavra troca de COMPASSO EM COMPASSO, na cabeça do compasso (o kick do trig 1): FESTA LÁ EM
+            CIMA → FORTALEZA → os nomes do LINEUP → de novo; o baixo saiu, volta FESTA LÁ EM CIMA. COLOR o jeito da letra (chapada, contorno, impressão dupla, listrada, pontilhada) ·
             SHAPE o soco (cresce, estica, inclina, onda, escorre) · SWEEP a ordem das letras · CONTOUR
             rebote · DISTORTION letras fatiadas · DECAY quanto dura
    - SNARE  AS CORES: cada caixa troca a tinta do cartaz, rápido. SHAPE a forma (mancha, faixa,
@@ -167,7 +167,7 @@ export function createFestaPoster(canvas, opts = {}) {
     kOn = new Uint8Array(NK); kIn = new Float32Array(NK).fill(-9); kOut = new Float32Array(NK).fill(-9);
     press = new Float32Array(NK).fill(-9); pressEnd = new Float32Array(NK).fill(-9); pressB = new Float32Array(NK).fill(-9); pressBEnd = new Float32Array(NK).fill(-9); pressV = 1;
     chordName = ''; chordNotes = []; hlCol = 0; keyFrom = 0; keyTiltA = new Float32Array(NK); pressLife = 0.45; lastChordT = -99; kbHitT = -9; kbHitV = 0; kbDir = 0; kbEl = 0;
-    CH_ON.length = 0; lastBb = false;
+    CH_ON.length = 0; lastBb = false; downT = -99;
     pal = 0; curPal = PALS[0]; palFrom = PALS[0]; palMixT = -9; palDur = 0.15; palShown = 0; tr = null; misreg = 0; misregT = 0;
     FO = units(9); fOrdF = orderOf(9, 0); rankF = new Int8Array(9); for (let r = 0; r < 9; r++) rankF[fOrdF[r]] = r; hopT = new Float32Array(9).fill(-9); hopI = -1; hopShape = 0; hopDur = 0.25; hopEl = 0; fortCol = 0; fortSk = 0;
     waveA = 1; waveAT = 1; waveShape = 0; waveDir = 1; wavePh = 0; wavePhT = 0; waveTrem = 0; waveK = 1; lineFrom = 0; lineSoft = 0; orb = 0; orbMode = 0; orbDir = 1; orbAng = 0; orbAngT = 0; orbK = 6; bx = 0; by = 0; bvx = 0; bvy = 0; btrem = 0;
@@ -190,6 +190,13 @@ export function createFestaPoster(canvas, opts = {}) {
   const TITLES = () => 2 + names.length;   // 0 = FESTA LÁ EM CIMA, 1 = FORTALEZA, 2… = o lineup
   const nameOf = (i) => (i <= 0 ? 'FESTA LÁ EM CIMA' : i === 1 ? 'FORTALEZA' : names[(i - 2) % names.length]);
   const bassIn = (t) => t - last.bass < clamp(16 * beatLen(), 6, 12);
+  function barDue(c, t) {
+    const bar = 4 * beatLen(), since = t - swT, st = Number.isFinite(c.step) ? c.step % 16 : -1;
+    if (since < bar - beatLen() * 0.5) return false;          // ainda não deu um compasso
+    if (st >= 0) return st === 0 || since > 2 * bar;           // na cabeça do compasso (ou, se o kick não cair nela, depois de 2)
+    if (t - downT < 8 * bar) { const ph = ((t - downT) / bar) % 1; return ph < 0.1 || ph > 0.9 || since > 2 * bar; }   // sem o passo: a cabeça pelo acorde
+    return true;
+  }
   // em que passo (0–15) do compasso estamos, pelo MIDI Clock (−1 sem clock)
   function stepInBar() {
     const fm = FM(); if (!fm || !fm.transportState) return -1;
@@ -227,7 +234,7 @@ export function createFestaPoster(canvas, opts = {}) {
     return { name: bb ? 'B♭ maior' : 'C menor', notes: voicing(bb ? [58, 62, 65] : [60, 63, 67], st5(c.shape)) };
   }
   const CH_ON = [];   // quando os últimos acordes caíram (um por trig)
-  let lastBb = false;
+  let lastBb = false, downT = -99;   // downT: a cabeça do compasso pelo acorde (o que vem depois do Si♭ é o trig 1)
   function isBb(c, t) {
     const sl = beatLen() / 4, prev = CH_ON.length ? CH_ON[CH_ON.length - 1] : -99;
     if (t - prev < Math.max(0.06, sl * 0.6)) return lastBb;     // a mesma batida (retrig, nota repetida): o mesmo acorde
@@ -236,7 +243,8 @@ export function createFestaPoster(canvas, opts = {}) {
     const n = CH_ON.length;
     if (n >= 4) {   // o intervalo até este acorde contra os 3 de antes: o de 6 passos é bem maior que os de 3 e 4
       const g = CH_ON[n - 1] - CH_ON[n - 2], before = Math.max(CH_ON[n - 2] - CH_ON[n - 3], CH_ON[n - 3] - CH_ON[n - 4], n >= 5 ? CH_ON[n - 4] - CH_ON[n - 5] : 0);
-      lastBb = g >= before * 1.4;
+      const wasBb = lastBb; lastBb = g >= before * 1.4;
+      if (wasBb && !lastBb) downT = t;
     } else {   // a 1ª volta (menos de 4 acordes): pelo passo
       const st = Number.isFinite(c.step) ? c.step % 16 : stepInBar();
       lastBb = st === 13;
@@ -250,9 +258,10 @@ export function createFestaPoster(canvas, opts = {}) {
     tStyle = st5(c.color); dType = st5(c.shape);
     fDur = ANC(c.decay, [0.04, 0.06, 0.09, 0.15, 0.25]); fWob = c.contour; fSk = c.dist;
     // FESTA LÁ EM CIMA se forma no kick: uma letra por batida (na ordem do SWEEP)
-    if (TT.n < NT) { if (TT.n === 0) { nameI = 0; prevI = -2; nSw = st5(c.sweep); nSeed = (R() * 97) | 0; } add(TT, t); }
-    // o lineup só entra com FESTA LÁ EM CIMA inteiro e com o baixo tocando: depois de cada troca de cor, o kick troca o nome
-    else if (armed && bassIn(t)) { prevI = nameI; nameI = (nameI + 1) % TITLES(); swT = t; armed = false; nSw = st5(c.sweep); nSeed = (R() * 97) | 0; counts.names++; }
+    if (TT.n < NT) { if (TT.n === 0) { nameI = 0; prevI = -2; nSw = st5(c.sweep); nSeed = (R() * 97) | 0; } add(TT, t); if (TT.n === NT) swT = t; }   // inteiro: fica pelo menos 1 compasso
+    // com FESTA LÁ EM CIMA inteiro e o baixo tocando, a palavra troca DE COMPASSO EM COMPASSO, na cabeça do compasso
+    // (o kick do trig 1, pelo passo do Pattern Scan; sem o passo, quando passa 1 compasso desde a última troca)
+    else if (bassIn(t) && barDue(c, t)) { prevI = nameI; nameI = (nameI + 1) % TITLES(); swT = t; armed = false; nSw = st5(c.sweep); nSeed = (R() * 97) | 0; counts.names++; }
     shocks.push({ t0: t, v: (0.6 + 0.4 * v) * intensity, dir: st5(c.sweep), el: c.contour, life: ANC(c.decay, [0.08, 0.14, 0.22, 0.36, 0.6]), frag: c.dist }); if (shocks.length > 4) shocks.shift();
     camI = (camI + 1) % CAM.length; camYawT = CAM[camI][0]; camPitchT = CAM[camI][1];   // a câmera muda de ângulo na batida
   }
