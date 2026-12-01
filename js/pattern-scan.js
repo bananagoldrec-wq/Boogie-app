@@ -11,7 +11,7 @@
    - uma pista só é antecipada depois que o MIDI dela foi ouvido (som que entra na jam: o 1º ataque vem
      pelo MIDI, os seguintes já são previstos); pista calada há 2 voltas do pattern para de ser prevista;
    - um passo previsto que não veio (trig apagado, condição, mute) perde a confiança e deixa de ser
-     antecipado; duas faltas seguidas na pista = pista para de ser prevista até o MIDI dela voltar;
+     antecipado, e a pista para de ser prevista até a próxima nota real dela (mute = no máximo 1 falso);
    - pista mutada (CC de mute) ou com CHANCE abaixo de 100% não é antecipada (o Cycles sorteia);
    - fora do clock (sem play, sem CLOCK OUT) nada é previsto: tudo segue pelo MIDI, como antes.
    O mapa se adapta na jam: um ataque que aparece fora do mapa em 2 voltas seguidas entra no mapa;
@@ -121,7 +121,7 @@
     }
   }
   function fire(pr) {
-    if (pr.done) return;
+    if (pr.done || pr.fired) return;
     if (!allowed(pr.tr)) { pr.done = true; preds.delete(pr.tr + ':' + pr.n); return; }
     const M = pat().tr[pr.tr], R = RT[pr.tr];
     pr.fired = true; ST[pr.tr].pred++;
@@ -139,9 +139,16 @@
     ST[pr.tr].miss++;
     M.conf[pr.pos] *= 0.25;                                  // não veio: para de antecipar esse passo
     if (M.src[pr.pos] === SRC.midi && M.conf[pr.pos] < 0.05) { M.on[pr.pos] = 0; M.src[pr.pos] = 0; save(); }   // o que só o MIDI tinha ensinado e sumiu sai do mapa
-    if (++R.misses >= 2) R.alive = false;                    // duas faltas seguidas: a pista calou (mute)
+    R.misses++; R.alive = false;                             // faltou: a pista só volta a ser prevista quando o MIDI dela voltar (mute = no máximo 1 falso)
     if (onMiss) onMiss(pr.tr);
   }
+  // a cada quadro (antes da cena desenhar): o que cai neste quadro sai nele — o timer do navegador atrasa
+  // quando a tela está ocupada; o quadro é o que a gente vê
+  function pump() {
+    if (preds.size) { const t = now() + 0.006; for (const pr of preds.values()) if (!pr.done && !pr.fired && pr.fireAt <= t) { clearTimeout(pr.timer); fire(pr); } }
+    requestAnimationFrame(pump);
+  }
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(pump);
   function cancelAll() { for (const pr of preds.values()) { clearTimeout(pr.timer); clearTimeout(pr.missT); pr.done = true; } preds.clear(); C.planned.fill(-1); }
 
   // ---------- a nota real (o MIDI confirma ou ensina) ----------
