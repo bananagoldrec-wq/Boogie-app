@@ -210,7 +210,9 @@ export function createFestaPoster(canvas, opts = {}) {
   }
   function chord(v, c) {
     const t = now(); counts.chords++; last.chord = t; lastChordT = t;
-    const ci = Math.min(CHORDS.length - 1, Math.floor(clamp(c.shape, 0, 1) * CHORDS.length)), root = (Number.isFinite(c.note) ? c.note : 60) + Math.round((c.pitch || 0) * 24);
+    // o tipo de acorde vem do valor exato do SHAPE (0–127 em 38 faixas) e o PITCH da pista transpõe (64 = 0, ±24 semitons)
+    const shRaw = Number.isFinite(c.rawShape) ? c.rawShape : Math.round(clamp(c.shape, 0, 1) * 127), ci = clamp(Math.floor(shRaw * CHORDS.length / 128), 0, CHORDS.length - 1);
+    const semis = Number.isFinite(c.rawPitch) ? clamp(Math.round(c.rawPitch) - 64, -24, 24) : Math.round((c.pitch || 0) * 24), root = (Number.isFinite(c.note) ? c.note : 60) + semis;
     chordName = NOTE[((root % 12) + 12) % 12] + ' ' + CHORDS[ci][0]; chordNotes = CHORDS[ci][1].map((s) => root + s);
     hlCol = st5(c.color); keyFrom = st5(c.sweep); keySoft = c.contour; pressLife = ANC(c.decay, [0.3, 0.6, 1.2, 2.2, 4]);
     // teclado fixo: cada nota é sempre a mesma tecla (amarelo do dó 3 ao lá 5; creme do dó 4 ao dó 6); fora disso, dobra de oitava

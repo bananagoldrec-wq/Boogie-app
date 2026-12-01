@@ -170,6 +170,7 @@
       level: P.level, dist: P.dist, volume: P.volume, punch: P.punch, gate: P.gate, swing: P.swing, chance: P.chance,
       delay: P.delaySend, reverb: P.reverbSend, space: P.reverbSend * n01(FX.reverbSize), vis: P.vis,
       replica, depth: replica ? Math.min(1, replica * 0.22) : 0, length: t.length,
+      rawShape: t.raw.shape, rawPitch: t.raw.pitch, // os valores exatos do knob (o tipo de acorde do CHORD não pode vir suavizado)
     };
   }
   function emitHit(tr, v01, replica, src) {
