@@ -414,6 +414,7 @@ export function createFestaPoster(canvas, opts = {}) {
         const o = clamp(PZ[zoneOfL[i]] * 2 - (i % 3) * 0.12, 0, 1); if (o >= 0.999) continue;
         let a = 0, fr = 0; for (const s of shocks) { const v = shockAt(i, n, t, s); a += v; fr = Math.max(fr, s.frag * Math.abs(v)); }
         const L = letters[i], out = isOut(TT, r), sg = i % 2 ? 1 : -1, ent = 1 - k;
+        if (!out) a += ent * 0.9;                                                          // SHAPE: a letra chega fazendo o gesto e assenta
         M.yaw = yawOf(i, t) + ent * 1.35 * sg * (out ? -1 : 1); M.pitch = clamp(a * 0.4, 0, 0.9); M.dy = ent * L.h * (out ? 0.25 : 0.12); M.sc = 1; M.al = k;
         M.rot = fWob > 0.05 && !out ? fWob * 0.35 * Math.sin(ent * Math.PI * 3) * ent : 0;   // CONTOUR: balança ao chegar
         morphX(o, sg, false, L);
