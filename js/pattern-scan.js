@@ -26,10 +26,11 @@
   const LENS = [16, 32, 48, 64];
   const CONF_ON = 0.5;                                       // confiança mínima pra antecipar um passo
   const SRC = { foto: 1, midi: 2, manual: 3 };
+  const PHOTO_V = 2;                                         // sobe quando chega foto nova: soma no mapa salvo
   // a partitura das fotos (pattern A06, 16 passos; passos de 1 a 16, como no Cycles)
   const all16 = Array.from({ length: 16 }, (_, i) => i + 1);
   const PHOTOS = {
-    A06: { len: 16, tracks: [[1, 5, 9, 13], [5, 8, 10, 13], all16, [1, 3, 8, 10, 11, 15, 16], [1, 3, 4, 8, 11, 14, 15], [14]], notes: { 5: { 14: 58 } } },
+    A06: { len: 16, tracks: [[1, 5, 9, 13], [5, 8, 10, 13], all16, [1, 3, 8, 10, 11, 15, 16], [1, 3, 4, 8, 11, 14, 15], [1, 4, 8, 14]], notes: { 5: { 14: 58 } } },
   };
 
   // ---------- mapas ----------
@@ -51,6 +52,8 @@
         (q.t || []).forEach((list, t) => { for (const [s, src, note] of list) { if (s < 0 || s >= 64 || !P.tr[t]) continue; P.tr[t].on[s] = 1; P.tr[t].src[s] = src; P.tr[t].conf[s] = src === SRC.foto ? 0.8 : 1; if (note >= 0) P.tr[t].note[s] = note; } });
         S.pats[name] = P;
       }
+      // foto nova (ex.: a do acorde): os passos dela entram no mapa salvo, sem apagar o aprendido e o corrigido
+      if ((d.photoV || 1) < PHOTO_V) { for (const name in PHOTOS) if (S.pats[name]) { const ph = PHOTOS[name]; ph.tracks.forEach((steps, t) => { const M = S.pats[name].tr[t]; for (const st of steps) if (!M.on[st - 1]) { M.on[st - 1] = 1; M.src[st - 1] = SRC.foto; M.conf[st - 1] = 0.8; } }); } save(); }
     } catch (e) { /* sem mapa salvo */ }
   }
   let saveT = 0;
@@ -59,7 +62,7 @@
     saveT = setTimeout(() => {
       const pats = {};
       for (const name in S.pats) { const P = S.pats[name]; pats[name] = { len: P.len, t: P.tr.map((M) => { const out = []; for (let s = 0; s < 64; s++) if (M.on[s]) out.push([s, M.src[s], M.note[s]]); return out; }) }; }
-      try { localStorage.setItem(KEY, JSON.stringify({ on: S.on, comp: S.comp, pats })); } catch (e) { /* cheio */ }
+      try { localStorage.setItem(KEY, JSON.stringify({ on: S.on, comp: S.comp, photoV: PHOTO_V, pats })); } catch (e) { /* cheio */ }
     }, 300);
   }
   const pat = (name = S.cur) => S.pats[name] || (S.pats[name] = patFromPhoto(name));
