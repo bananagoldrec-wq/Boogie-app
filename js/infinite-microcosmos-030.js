@@ -90,8 +90,9 @@ export function createInfiniteMicrocosmos(canvas) {
   function resize() {
     const r = canvas.getBoundingClientRect();
     W = Math.max(1, r.width); H = Math.max(1, r.height);
-    const want = Math.min(2, window.devicePixelRatio || 1);
-    const cap = Math.sqrt(6e6 / (W * H));            // no máximo ~6 milhões de pixels por quadro
+    const R = window.CV_REC;                         // gravando: na resolução do vídeo (até 4K)
+    const want = R ? R.dpr : Math.min(2, window.devicePixelRatio || 1);
+    const cap = Math.sqrt((R ? R.px : 6e6) / (W * H)); // fora da gravação, no máximo ~6 milhões de pixels por quadro
     DPR = Math.max(0.5, Math.min(want, cap) * quality);
     canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
     cx = W / 2; cy = H / 2;
@@ -108,6 +109,8 @@ export function createInfiniteMicrocosmos(canvas) {
   if (ro) ro.observe(canvas);
   window.addEventListener("resize", resize);
   document.addEventListener("fullscreenchange", resize);
+  const onRec = () => { quality = 1; ftAvg = 16.7; ftT = now(); resize(); };
+  window.addEventListener("cv-rec", onRec);
   resize();
 
   // ---------- ajustes ----------
@@ -574,6 +577,7 @@ export function createInfiniteMicrocosmos(canvas) {
     cancelAnimationFrame(raf);
     if (ro) ro.disconnect();
     window.removeEventListener("resize", resize);
+    window.removeEventListener("cv-rec", onRec);
     document.removeEventListener("fullscreenchange", resize);
     draw.length = 0;
     if (figs) figs.clear();

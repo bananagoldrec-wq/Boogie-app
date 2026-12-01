@@ -313,3 +313,6 @@ body:not(.has-ctl) .only-ctl{display:none!important}
 .scan-sel{gap:12px;flex-wrap:wrap}
 #scan-stats{white-space:pre;overflow-x:auto}
 
+/* formato do vídeo (16:9 ou 9:16): o palco vira um quadro exato no meio (largura e altura máxima vêm do cycles.js) */
+body.fmt-on .stage{align-self:center;flex:1 1 0;margin-top:auto;margin-bottom:auto}
+@media (max-width:640px){body.proj-2.fmt-on .stage{flex:none;height:58vh;min-height:0}}

@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 83;
+  const APP_VERSION = 84;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -1380,6 +1380,7 @@
     if (px > 2.0e6) DPR *= Math.sqrt(2.0e6 / px);
     const nw = Math.max(1, Math.round(rect.width * DPR));
     const nh = Math.max(1, Math.round(rect.height * DPR));
+    if (rec.mr) recRes(true);        // gravando e o palco mudou de tamanho: as cenas seguem a resolução do vídeo
     if (nw === W && nh === H) return;
     live.width = W = nw;
     live.height = H = nh;
@@ -2124,15 +2125,22 @@
 
   // ---------- gravar o vídeo ----------
   // O que está no palco (a sessão aberta; nas travessias, os dois mundos com a janela e a moldura) é copiado
-  // a cada quadro num canvas de gravação; o som vem da entrada de Áudio (o Cycles na entrada de linha) ou da
-  // Música de teste. Ao parar, o arquivo vai pros Downloads (MP4 se o navegador gravar MP4; senão WebM).
-  const rec = { mr: null, chunks: [], t0: 0, raf: 0, cv: null, g: null, k: 1, ext: "webm", dest: null, lastUI: 0, audio: "" };
-  function recMime() {
-    // MP4 só com H.264 (abre em qualquer lugar, inclusive no QuickTime); senão WebM
-    const C = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.4d0028,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
-    for (const m of C) if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
-    return "";
-  }
+  // a cada quadro num canvas de gravação; o som vem da entrada de Áudio (o Cycles na entrada de linha, em
+  // estéreo) ou da Música de teste. Sempre na melhor qualidade: 4K (3840 no lado maior), 60 quadros/s,
+  // ~50 Mbit/s — enquanto grava, as cenas desenham na resolução do vídeo (window.CV_REC), não só na da tela.
+  // Ao parar, o arquivo vai pros Downloads (MP4 H.264 se o navegador gravar MP4; senão WebM).
+  const rec = { mr: null, starting: false, t0: 0, raf: 0, cv: null, g: null, ext: "webm", dest: null, mic: null, lastUI: 0, audio: "", mimes: [], err: "" };
+  const REC_LONG = 3840, REC_SHORT = 2160, REC_FPS = 60;
+  const MIMES = [
+    "video/mp4;codecs=avc1.640034,mp4a.40.2",   // H.264 High, nível 5.2 (4K a 60 quadros)
+    "video/mp4;codecs=avc1.4d0034,mp4a.40.2",
+    "video/mp4;codecs=avc1.640033,mp4a.40.2",
+    "video/mp4;codecs=avc1.640028,mp4a.40.2",
+    "video/mp4;codecs=avc1,mp4a.40.2",
+    "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm",
+  ];
+  // MP4 só com H.264 (abre em qualquer lugar, inclusive no QuickTime); senão WebM
+  const recMimes = () => (window.MediaRecorder ? MIMES.filter((m) => MediaRecorder.isTypeSupported(m)) : []);
   // um recorte de CSS (clip-path) virando caminho de canvas: circle(), polygon(), path(evenodd, '…')
   function clipOf(css) {
     if (!css || css === "none") return null;
@@ -2144,21 +2152,47 @@
     if (m) return { p: new Path2D(m[2]), rule: m[1] || "nonzero" };
     return null;
   }
+  // a imagem do palco (sem a borda do gabinete), em px de tela
+  function stageBox() {
+    const sr = stage.getBoundingClientRect(), cs = getComputedStyle(stage), px = (v) => parseFloat(v) || 0;
+    const bl = px(cs.borderLeftWidth), bt = px(cs.borderTopWidth);
+    return { x: sr.left + bl, y: sr.top + bt, w: Math.max(1, sr.width - bl - px(cs.borderRightWidth)), h: Math.max(1, sr.height - bt - px(cs.borderBottomWidth)) };
+  }
+  const even = (x) => Math.max(2, Math.round(x / 2) * 2);
+  // tamanho do vídeo: nos formatos fixos, 3840×2160 ou 2160×3840; na tela inteira, o formato da tela com o lado maior em 3840
+  function recSize(b) {
+    const f = FORMATS[fmtOf()];
+    if (f.r) return f.r >= 1 ? { w: REC_LONG, h: REC_SHORT } : { w: REC_SHORT, h: REC_LONG };
+    const k = Math.min(REC_LONG / Math.max(b.w, b.h), REC_SHORT / Math.min(b.w, b.h));
+    return { w: even(b.w * k), h: even(b.h * k) };
+  }
+  // as cenas desenham na resolução do vídeo enquanto grava (bauhaus-scenes, microcosmos, orbital leem isto)
+  function recRes(on) {
+    const prev = window.CV_REC;
+    if (on && rec.cv) {
+      const b = stageBox(), k = Math.min(rec.cv.width / b.w, rec.cv.height / b.h);
+      window.CV_REC = { dpr: k, px: rec.cv.width * rec.cv.height * 1.02 };
+      if (prev && Math.abs(prev.dpr - k) < 0.005) return;
+    } else { if (!prev) return; window.CV_REC = null; }
+    window.dispatchEvent(new Event("cv-rec"));
+  }
   function recFrame() {
     if (!rec.mr) return;
     rec.raf = requestAnimationFrame(recFrame);   // (depois da cena desenhar este quadro)
-    const g = rec.g, sr = stage.getBoundingClientRect(), k = rec.k;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, rec.cv.width, rec.cv.height);
+    const g = rec.g, b = stageBox(), W = rec.cv.width, H = rec.cv.height;
+    // o palco cabe inteiro no vídeo (se a tela mudar de formato no meio, sobra tarja preta em vez de esticar)
+    const k = Math.min(W / b.w, H / b.h), ox = (W - b.w * k) / 2, oy = (H - b.h * k) / 2;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
     const layers = [];
     [...stage.children].forEach((el, i) => {
       if (el.hidden || !(el.tagName === "CANVAS" || el.classList.contains("morph-ring"))) return;
       const cs = getComputedStyle(el); if (cs.display === "none" || cs.visibility === "hidden") return;
       layers.push({ el, cs, i, z: parseInt(el.style.zIndex || cs.zIndex, 10) || 0 });
     });
-    layers.sort((a, b) => a.z - b.z || a.i - b.i);
+    layers.sort((a, c) => a.z - c.z || a.i - c.i);
     for (const { el, cs } of layers) {
       const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
-      g.setTransform(k, 0, 0, k, (r.left - sr.left) * k, (r.top - sr.top) * k);
+      g.setTransform(k, 0, 0, k, ox + (r.left - b.x) * k, oy + (r.top - b.y) * k);
       const clip = clipOf(el.style.clipPath || cs.clipPath);
       g.save(); if (clip) g.clip(clip.p, clip.rule); g.globalAlpha = parseFloat(cs.opacity) || 1;
       if (el.tagName === "CANVAS") { if (el.width && el.height) g.drawImage(el, 0, 0, r.width, r.height); }
@@ -2173,55 +2207,148 @@
     b.classList.toggle("rec-on", !!rec.mr);
     b.textContent = rec.mr ? "■ Parar " + mmss(now() - rec.t0) : "● Gravar";
   }
-  function recStart() {
-    if (rec.mr) return;
+  // o som da entrada de Áudio pra gravação: o mesmo aparelho, de novo, em estéreo e sem tratamento nenhum
+  // (a análise continua no fluxo de sempre); se não der, usa o fluxo de sempre
+  async function recMic() {
+    const t0 = audio.stream && audio.stream.getAudioTracks()[0]; if (!t0) return null;
+    try {
+      const id = t0.getSettings ? t0.getSettings().deviceId : "";
+      return await navigator.mediaDevices.getUserMedia({ audio: {
+        ...(id ? { deviceId: { exact: id } } : {}), channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 },
+        echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch (e) { return null; }
+  }
+  async function recStart() {
+    if (rec.mr || rec.starting) return;
     if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { toast("Este navegador não grava vídeo. Use o Chrome ou o Edge."); return; }
-    const sr = stage.getBoundingClientRect(), k = Math.min(window.devicePixelRatio || 1, 2, 1920 / Math.max(1, sr.width));
-    rec.k = k; rec.cv = document.createElement("canvas");
-    rec.cv.width = Math.max(2, Math.round(sr.width * k / 2) * 2); rec.cv.height = Math.max(2, Math.round(sr.height * k / 2) * 2);
-    rec.g = rec.cv.getContext("2d");
-    const tracks = [...rec.cv.captureStream(60).getVideoTracks()];
-    rec.audio = "";
-    if (audio.stream) { tracks.push(...audio.stream.getAudioTracks()); rec.audio = "a entrada de áudio"; }   // o som do Cycles (entrada de linha)
-    else if (music.src && music.el && !music.el.paused && audio.ctx) { rec.dest = audio.ctx.createMediaStreamDestination(); music.src.connect(rec.dest); tracks.push(...rec.dest.stream.getAudioTracks()); rec.audio = "a música"; }
-    const mime = recMime(); rec.ext = mime.includes("mp4") ? "mp4" : "webm";
-    let mr;
-    try { mr = new MediaRecorder(new MediaStream(tracks), { mimeType: mime || undefined, videoBitsPerSecond: 8e6, audioBitsPerSecond: 192e3 }); }
-    catch (e) { toast("Não deu pra começar a gravar: " + (e.message || e)); return; }
-    rec.chunks = [];
-    mr.ondataavailable = (e) => { if (e.data && e.data.size) rec.chunks.push(e.data); };
-    mr.onstop = recSave;
-    rec.mr = mr; rec.t0 = now(); rec.lastUI = 0;
-    mr.start(1000);
-    recFrame(); recUI();
-    const msg = `● Gravando (G ou o botão pra parar) · ${rec.audio ? "com o som d" + rec.audio : "sem som — ligue o Áudio antes de gravar pra ter o som"} · em tela cheia (F) o vídeo sai do tamanho da tela`;
+    rec.starting = true;
+    try {
+      rec.mic = audio.stream ? await recMic() : null;
+      rec.mimes = recMimes(); rec.err = "";
+      if (!recOpen()) { recClose(); toast("Não deu pra começar a gravar" + (rec.err ? ": " + rec.err : ".")); return; }
+    } finally { rec.starting = false; }
+    const b = rec.mr.videoBitsPerSecond || rec.vbr;
+    const msg = `● Gravando em ${rec.cv.width}×${rec.cv.height} (${FORMATS[fmtOf()].name}, ${REC_FPS} quadros/s, ${Math.round(b / 1e6)} Mbit/s) · `
+      + `${rec.audio ? "com o som d" + rec.audio : "sem som — ligue o Áudio antes de gravar pra ter o som"} · G ou o botão pra parar`;
     if (show) hint("● Gravando (G para parar)", 1500); else toast(msg);
-    log(msg + ` · ${rec.cv.width}×${rec.cv.height} · ${rec.ext.toUpperCase()}`);
+    log(msg + ` · ${rec.ext.toUpperCase()} · ${rec.mime || "padrão do navegador"}`);
+  }
+  // abre o gravador com o 1º formato da lista que funcionar (se o codificador recusar logo no começo, tenta o próximo)
+  function recOpen() {
+    const sz = recSize(stageBox());
+    rec.cv = document.createElement("canvas"); rec.cv.width = sz.w; rec.cv.height = sz.h;
+    rec.g = rec.cv.getContext("2d", { alpha: false });
+    recRes(true);
+    rec.vbr = Math.round(Math.min(50e6, Math.max(16e6, sz.w * sz.h * REC_FPS * 0.1)));
+    while (true) {
+      const mime = rec.mimes.shift() || "";
+      const tracks = [...rec.cv.captureStream(REC_FPS).getVideoTracks()];
+      rec.audio = "";
+      if (rec.mic || audio.stream) {
+        const t = (rec.mic || audio.stream).getAudioTracks();
+        tracks.push(...t);
+        const ch = t[0] && t[0].getSettings ? t[0].getSettings().channelCount : 0;
+        rec.audio = "a entrada de áudio" + (ch === 2 ? " (estéreo)" : ch === 1 ? " (mono)" : "");
+      } else if (music.src && music.el && !music.el.paused && audio.ctx) {
+        if (!rec.dest) { rec.dest = audio.ctx.createMediaStreamDestination(); music.src.connect(rec.dest); }
+        tracks.push(...rec.dest.stream.getAudioTracks()); rec.audio = "a música";
+      }
+      let mr = null;
+      try { mr = new MediaRecorder(new MediaStream(tracks), { mimeType: mime || undefined, videoBitsPerSecond: rec.vbr, audioBitsPerSecond: 320e3 }); mr.start(1000); }
+      catch (e) { rec.err = e.message || String(e); tracks[0].stop(); if (mime && rec.mimes.length) continue; return false; }
+      rec.mime = mime; rec.ext = mime.includes("mp4") ? "mp4" : "webm";
+      const chunks = [], t0 = now(), ext = rec.ext, tag = { tela: "", h: "-horizontal", v: "-vertical" }[fmtOf()];
+      mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      mr.onerror = (e) => {
+        if (rec.mr !== mr) return;                 // erro de um gravador que já saiu: não mexe no atual
+        const why = (e && e.error && (e.error.message || e.error.name)) || "erro do codificador";
+        // recusou logo de cara (sem nada gravado): tenta o próximo formato
+        if (!chunks.length && now() - t0 < 4 && rec.mimes.length) {
+          mr.onstop = null; try { mr.stop(); } catch (er) { /* já parou */ }
+          mr.stream.getVideoTracks().forEach((t) => t.stop());
+          log(`gravação: ${mime} não rolou (${why}) — tentando ${rec.mimes[0]}`);
+          rec.mr = null; cancelAnimationFrame(rec.raf);
+          if (recOpen()) return;
+          recClose(); recUI(); toast("Não deu pra gravar: " + why); return;
+        }
+        log("gravação: " + why); toast("A gravação parou: " + why); recStop();
+      };
+      // ao terminar: solta a imagem gravada (o som da entrada continua, a análise usa) e salva
+      mr.onstop = () => { mr.stream.getVideoTracks().forEach((t) => t.stop()); recSave(chunks, ext, tag); };
+      rec.mr = mr; rec.t0 = rec.t0 && now() - rec.t0 < 5 ? rec.t0 : now(); rec.lastUI = 0;
+      recFrame(); recUI();
+      return true;
+    }
+  }
+  function recClose() {
+    recRes(false);
+    if (rec.dest && music.src) { try { music.src.disconnect(rec.dest); } catch (e) { /* já desligou */ } }
+    rec.dest = null;
+    if (rec.mic) { rec.mic.getTracks().forEach((t) => t.stop()); rec.mic = null; }
   }
   function recStop() {
     if (!rec.mr) return;
-    const mr = rec.mr; rec.mr = null; cancelAnimationFrame(rec.raf);
+    const mr = rec.mr; rec.mr = null; rec.t0 = 0; cancelAnimationFrame(rec.raf);
     try { mr.stop(); } catch (e) { /* já parou */ }
-    if (rec.dest && music.src) { try { music.src.disconnect(rec.dest); } catch (e) { /* já desligou */ } rec.dest = null; }
-    recUI();
+    recClose(); recUI();
   }
-  function recSave() {
-    const type = (rec.chunks[0] && rec.chunks[0].type) || (rec.ext === "mp4" ? "video/mp4" : "video/webm");
-    const blob = new Blob(rec.chunks, { type }); rec.chunks = [];
+  function recSave(chunks, ext, tag) {
+    const type = (chunks[0] && chunks[0].type) || (ext === "mp4" ? "video/mp4" : "video/webm");
+    const blob = new Blob(chunks, { type }); chunks.length = 0;
+    if (!blob.size) { toast("A gravação saiu vazia — tente de novo."); return; }
     const d = new Date(), p2 = (x) => String(x).padStart(2, "0");
-    const name = `cycles-visual-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}h${p2(d.getMinutes())}.${rec.ext}`;
+    const name = `cycles-visual-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}h${p2(d.getMinutes())}${tag}.${ext}`;
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 8000);
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
     const msg = `Vídeo salvo nos Downloads: ${name} (${Math.max(1, Math.round(blob.size / 1e6))} MB)`;
     if (show) hint("✓ Vídeo salvo", 1500); else toast(msg);
     log(msg);
   }
   const toggleRec = () => (rec.mr ? recStop() : recStart());
-  window.CyclesRec = { start: recStart, stop: recStop, toggle: toggleRec, recording: () => !!rec.mr };
+  window.CyclesRec = { start: recStart, stop: recStop, toggle: toggleRec, recording: () => !!rec.mr, size: () => (rec.cv ? [rec.cv.width, rec.cv.height] : null), mime: () => rec.mime || "" };
+
+  // ---------- formato: a tela inteira, horizontal 16:9 ou vertical 9:16 ----------
+  // Nos formatos fixos o palco vira um quadro exato no meio da tela (o que se vê é o que grava) e as cenas se
+  // rearrumam nele (a sessão 6 tem o cartaz em pé). Tecla V ou o botão troca: Tela → 16:9 → 9:16.
+  const FORMATS = {
+    tela: { r: 0, name: "tela inteira", label: "▭ Tela" },
+    h: { r: 16 / 9, name: "horizontal 16:9", label: "▭ 16:9" },
+    v: { r: 9 / 16, name: "vertical 9:16", label: "▯ 9:16" },
+  };
+  const fmtOf = () => (FORMATS[settings.format] ? settings.format : "tela");
+  function fitFormat() {
+    const f = FORMATS[fmtOf()];
+    document.body.classList.toggle("fmt-on", !!f.r);
+    if (!f.r) { if (stage.style.width || stage.style.maxHeight) { stage.style.width = ""; stage.style.maxHeight = ""; } return; }
+    // mede o espaço livre (sem o quadro) e encaixa o maior retângulo do formato (o ResizeObserver só vê o final)
+    const ow = stage.style.width, oh = stage.style.maxHeight;
+    stage.style.width = ""; stage.style.maxHeight = "";
+    const cs = getComputedStyle(stage), px = (v) => parseFloat(v) || 0, r = stage.getBoundingClientRect();
+    const bx = px(cs.borderLeftWidth) + px(cs.borderRightWidth), by = px(cs.borderTopWidth) + px(cs.borderBottomWidth);
+    const aw = stage.parentElement.clientWidth - px(cs.marginLeft) - px(cs.marginRight) - bx, ah = r.height - by;
+    let w = Math.floor(Math.min(aw, ah * f.r)), h = Math.round(w / f.r);
+    if (h > ah) { h = Math.floor(ah); w = Math.round(h * f.r); }
+    const W = Math.max(2, w) + bx + "px", H = Math.max(2, h) + by + "px";
+    stage.style.width = ow; stage.style.maxHeight = oh;
+    if (ow !== W) stage.style.width = W;
+    if (oh !== H) stage.style.maxHeight = H;
+  }
+  function fmtUI() {
+    const b = $("btn-fmt"); if (!b) return;
+    const k = fmtOf(); b.textContent = FORMATS[k].label; b.classList.toggle("on", k !== "tela");
+  }
+  function setFormat(k, say = true) {
+    if (rec.mr || rec.starting) { hintOrToast("Pare a gravação antes de trocar o formato"); return; }
+    settings.format = FORMATS[k] ? k : "tela"; save();
+    fitFormat(); fmtUI();
+    if (say) hintOrToast("Formato: " + FORMATS[fmtOf()].name + (fmtOf() === "tela" ? "" : " — o quadro na tela é o que grava"));
+  }
+  const nextFormat = () => setFormat({ tela: "h", h: "v", v: "tela" }[fmtOf()]);
+  window.CyclesFormato = { set: setFormat, next: nextFormat, get: fmtOf, fit: fitFormat };
 
   // ---------- modo palco ----------
   let wakeLock = null, hintT = 0, idleT = 0;
-  const SHORTCUTS = "F tela cheia (Esc sai) · G gravar vídeo · X próximo ato · R próxima obra · N nova arte aleatória · M modo · 1–6 trilhas\nC limpar · S salvar imagem · D demo · A áudio · Espaço música · ? atalhos";
+  const SHORTCUTS = "F tela cheia (Esc sai) · G gravar vídeo · V formato (tela · 16:9 · 9:16) · X próximo ato · R próxima obra · N nova arte aleatória · M modo · 1–6 trilhas\nC limpar · S salvar imagem · D demo · A áudio · Espaço música · ? atalhos";
 
   function enterShow() {
     if (show) return;
@@ -2297,6 +2424,7 @@
     $("inp-music").addEventListener("change", (e) => { if (e.target.files[0]) loadMusic(e.target.files[0]); e.target.value = ""; });
     $("btn-demo").addEventListener("click", toggleDemo);
     if ($("btn-rec")) $("btn-rec").addEventListener("click", toggleRec);
+    if ($("btn-fmt")) $("btn-fmt").addEventListener("click", nextFormat);
     $("btn-settings").addEventListener("click", openSheet);
     $("sheet-close").addEventListener("click", closeSheet);
     $("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });
@@ -2347,6 +2475,7 @@
       else if (k === "s") saveImage();
       else if (k === "f" || k === "enter") show ? leaveShow() : enterShow();
       else if (k === "g") toggleRec();                                   // gravar o vídeo (também em tela cheia)
+      else if (k === "v") nextFormat();                                  // formato: tela → 16:9 → 9:16
       else if (k === "m") { setMode(cycle(["vivo", "rastro", "pintura"], settings.mode)); hint("Modo: " + MODE_NAMES[settings.mode], 1200); }
       else if (k === "d") { toggleDemo(); hint(demo.on ? "Demo ligado" : "Demo desligado", 1200); }
       else if (k === "a") toggleAudio();
@@ -2358,6 +2487,10 @@
       else if (k === "escape") { if (show) leaveShow(); else closeSheet(); }
     });
     new ResizeObserver(resize).observe(stage);
+    // o quadro do formato se reencaixa quando a janela, o cabeçalho ou o rodapé mudam de tamanho
+    const fro = new ResizeObserver(() => fitFormat());
+    [document.body, document.querySelector(".bar"), document.querySelector(".dock")].forEach((el) => el && fro.observe(el));
+    fitFormat(); fmtUI();
   }
 
   // ---------- versão pra computador: instalar como programa e funcionar sem internet ----------

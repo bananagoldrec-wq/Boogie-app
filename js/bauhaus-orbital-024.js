@@ -38,13 +38,15 @@ export function createBauhausOrbital(canvas) {
   function resize() {
     const r = canvas.getBoundingClientRect();
     W = Math.max(1, r.width); H = Math.max(1, r.height);
-    DPR = Math.min(2, window.devicePixelRatio || 1);
+    const RC = window.CV_REC;                                  // gravando: na resolução do vídeo (até 4K)
+    DPR = RC ? Math.min(RC.dpr, Math.sqrt(RC.px / (W * H))) : Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
     R = Math.min(W, H) * 0.42; cx = W / 2; cy = H / 2; grain = null;
   }
   const ro = window.ResizeObserver ? new ResizeObserver(resize) : null;
   if (ro) ro.observe(canvas);
   window.addEventListener("resize", resize);
+  window.addEventListener("cv-rec", resize);
   resize();
 
   let bpm = null, bpmT = -9;
@@ -396,7 +398,7 @@ export function createBauhausOrbital(canvas) {
   }
   reset();
   raf = requestAnimationFrame(frame);
-  function destroy() { alive = false; cancelAnimationFrame(raf); if (ro) ro.disconnect(); window.removeEventListener("resize", resize); grain = null; }
+  function destroy() { alive = false; cancelAnimationFrame(raf); if (ro) ro.disconnect(); window.removeEventListener("resize", resize); window.removeEventListener("cv-rec", resize); grain = null; }
   const state = () => ({ ...counts, kick: S.kick.step, bass: S.bass.turn, planets: S.bass.planets.length, snare: S.snare.arcs.length, snareQ: S.snare.q,
     particles: parts.reduce((n, p) => n + (p.on ? 1 : 0), 0), expelled: parts.reduce((n, p) => n + (p.on && p.free ? 1 : 0), 0),
     attract: +S.attract.toFixed(3), repel: +S.repel.toFixed(3), tilt: +S.rings.bass.tilt.toFixed(3), broken: +S.rings.hat.broken.toFixed(3),

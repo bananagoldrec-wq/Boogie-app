@@ -100,8 +100,10 @@ function createStage(canvas, frame) {
   function resize() {
     const r = canvas.getBoundingClientRect();
     S.W = Math.max(1, r.width); S.H = Math.max(1, r.height);
-    const want = Math.min(2, window.devicePixelRatio || 1);
-    const cap = Math.sqrt(6e6 / (S.W * S.H)); // no máximo ~6 milhões de pixels por quadro
+    // gravando (cycles.js põe window.CV_REC): desenha na resolução do vídeo (até 4K), não só na da tela
+    const R = window.CV_REC;
+    const want = R ? R.dpr : Math.min(2, window.devicePixelRatio || 1);
+    const cap = Math.sqrt((R ? R.px : 6e6) / (S.W * S.H)); // fora da gravação, no máximo ~6 milhões de pixels por quadro
     S.DPR = Math.max(0.5, Math.min(want, cap) * S.quality);
     canvas.width = Math.round(S.W * S.DPR); canvas.height = Math.round(S.H * S.DPR);
     S.cx = S.W / 2; S.cy = S.H / 2;
@@ -110,6 +112,8 @@ function createStage(canvas, frame) {
   if (ro) ro.observe(canvas);
   window.addEventListener("resize", resize);
   document.addEventListener("fullscreenchange", resize);
+  const onRec = () => { S.quality = 1; ftAvg = 16.7; ftT = now(); resize(); }; // começou/parou de gravar: volta à nitidez cheia e mede de novo
+  window.addEventListener("cv-rec", onRec);
   resize();
   let ftAvg = 16.7, ftT = 0, last = now(), raf = 0, alive = true;
   function loop() {
@@ -133,6 +137,7 @@ function createStage(canvas, frame) {
     cancelAnimationFrame(raf);
     if (ro) ro.disconnect();
     window.removeEventListener("resize", resize);
+    window.removeEventListener("cv-rec", onRec);
     document.removeEventListener("fullscreenchange", resize);
   };
   return S;
