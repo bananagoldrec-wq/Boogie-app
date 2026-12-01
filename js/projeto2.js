@@ -219,8 +219,8 @@ if (ctlPersp) ctlPersp.addEventListener('input', () => {
 
 // ---------- a mensagem do cartaz (sessão 6): embaixo de 5 DE DEZEMBRO, guardada neste aparelho ----------
 const msgIn = document.getElementById('scn-msg');
-if (msgIn) msgIn.addEventListener('input', () => { if (current && current.setMessage) { current.setMessage(msgIn.value); lsSet('cv-festa-msg', msgIn.value); } });
-// ---------- texto da instalação BENO (Auto: troca com a música · BENO · FESTA LÁ EM CIMA) ----------
+if (msgIn) msgIn.addEventListener('input', () => { if (current && current.setMessage) { current.setMessage(msgIn.value); lsSet('cv-festa-lineup', msgIn.value); } });
+// ---------- sessão 6: qual acorde aparece no teclado (o da música · o do SHAPE do Cycles) ----------
 const textBtns = document.querySelectorAll('#scn-text button');
 function refreshText() {
   const m = current && current.getText ? current.getText() : null;
@@ -253,7 +253,7 @@ function setProject(n, save = true) {
     current = SCENES[n].make(document.getElementById(SCENES[n].canvas));
     if (FM) FM.setScene(g ? GROUPS[g].fm[savedSide(g)] : n);
     if (SCENES[n].text && current.setText) { let tx = 'auto'; try { tx = localStorage.getItem('cv-beno-text') || 'auto'; } catch { /* idem */ } current.setText(tx); }
-    if (SCENES[n].text && current.setMessage) { const m = lsGet('cv-festa-msg', null); if (m != null) current.setMessage(m); if (msgIn) msgIn.value = current.getMessage(); }
+    if (SCENES[n].text && current.setMessage) { const m = lsGet('cv-festa-lineup', null); if (m != null) current.setMessage(m); if (msgIn) msgIn.value = current.getMessage(); }
   }
   applyControls(n);
   tabs.forEach((b) => {
@@ -354,7 +354,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'p') goSession(nextOf(queued || proj)); // próxima sessão (funciona em tela cheia)
   else if (k === 'c' && current) current.reset();             // "limpar" = começar de novo
-  else if (k === 't' && current && current.nextText) {         // BENO: Auto → BENO → FESTA LÁ EM CIMA
+  else if (k === 't' && current && current.nextText) {         // sessão 6: acorde da música ↔ do SHAPE
     const m = current.nextText(); try { localStorage.setItem('cv-beno-text', m); } catch { /* idem */ } refreshText();
   } else if (k === 't' && current && current.nextMode && grp()) { // junções: Auto → 1º mundo → 2º mundo
     lsSet(modeKey(grp()), current.nextMode()); refreshMorph();

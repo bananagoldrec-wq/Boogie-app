@@ -18,7 +18,7 @@
 
   <link rel="preload" href="fonts/anton/Anton-Regular.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="preload" href="fonts/shrikhand/Shrikhand-Regular.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="stylesheet" href="css/cycles.css?v=71" />
+  <link rel="stylesheet" href="css/cycles.css?v=72" />
 </head>
 <body>
   <header class="bar">
@@ -29,7 +29,7 @@
       <button data-p="4" type="button" role="tab" title="Sessão 3 = pattern A03 do Cycles. INFINITE MICROCOSMOS: viagem 3D sem fim — kick faz nascer e transformar as formas, baixo acelera, hi-hat solta microfragmentos, caixa muda o fundo e inverte o giro (tecla P troca)"><b>3</b> Microcosmos</button>
       <button data-p="5" type="button" role="tab" title="Sessão 4 = pattern A04 do Cycles. 031 — IMPOSSIBLE CITY: cidade Bauhaus sem fim — kick constrói e desconstrói, baixo acelera a câmera, hi-hat solta peças, caixa muda a cor do ambiente (tecla P troca)"><b>4</b> Cidade</button>
       <button data-p="6" type="button" role="tab" title="Sessão 5 = pattern A05 do Cycles. 032 — MAGNETIC BALLET: esculturas que se atraem e se separam — kick atrai, baixo acelera a rotação, hi-hat fragmenta e transforma, caixa repele e muda o fundo (tecla P troca)"><b>5</b> Ballet</button>
-      <button data-p="7" type="button" role="tab" title="Sessão 6 = pattern A06 do Cycles. FESTA LÁ EM CIMA · 5 DE DEZEMBRO · FORTALEZA: o cartaz dos 5 anos que se monta com a música, com volume 3D. Começa só com o fundo. CHORD: o teclado nasce das notas do acorde e mostra o acorde que está tocando (nota + tipo do SHAPE + PITCH); KICK: as letras de FESTA LÁ EM CIMA; SNARE: as cores mudam; HI-HAT: FORTALEZA à máquina de escrever, depois 5 DE DEZEMBRO + a sua mensagem; PERC: FESTA LÁ EM CIMA vira BENO letra por letra (quando a percussão sai, volta); TONE: as ondas e o 05 anos. Som calado uns 4 compassos leva a parte dele embora (tecla T troca o texto; P troca de sessão)"><b>6</b> BENO</button>
+      <button data-p="7" type="button" role="tab" title="Sessão 6 = pattern A06 do Cycles. FESTA LÁ EM CIMA · 5 ANOS · FORTALEZA: o cartaz que se monta com a música, em 3D, com o movimento preso ao tempo (seco, na batida). Começa só com o fundo. CHORD: o teclado aparece inteiro no primeiro acorde e cada ataque afunda e acende as teclas (Dó menor; no trig 14, Si♭ maior — ou o tipo do SHAPE, tecla T); KICK: os nomes do lineup (cada kick dá um soco e muda a câmera; depois de cada troca de cor, o kick troca o nome); SNARE: as cores; PERC: FORTALEZA, letra por letra; HI-HAT: a moldura anda e o granulado; TONE: as ondas e o 05 anos. Som calado uns 4 compassos leva a parte dele embora (P troca de sessão)"><b>6</b> BENO</button>
       <button data-p="8" type="button" role="tab" title="Sessão 7 = pattern A07 do Cycles. PORTAIS ↔ TEAR, um mundo só: você voa por um corredor de portais Bauhaus; o disco no fim do túnel vira uma janela redonda pro tear, cresce e você atravessa — e do tear um portal quadrado te traz de volta. Auto: a música conduz (frases de compassos); botões Portais / Tear fixam (tecla T)"><b>7</b> Portais ↔ Tear</button>
       <button data-p="10" type="button" role="tab" title="Sessão 8 = pattern A08 do Cycles. MODULADOR ↔ PONTO E LINHA, um mundo só: a escultura cinética de Moholy-Nagy e, por uma janela redonda azul, as camadas de pontos, linhas e planos de Kandinsky; na volta, um triângulo amarelo. Auto: a música conduz; botões Modulador / Ponto e Linha fixam (tecla T)"><b>8</b> Modulador ↔ Ponto</button>
       <button data-p="11" type="button" role="tab" title="Sessão 9 = pattern A09 do Cycles. BALLET TRIÁDICO ↔ BLOCOS, um mundo só: os bailarinos-escultura de Schlemmer e, por um triângulo vermelho, os blocos de montar de Alma Buscher, mais espaçados e mínimos; na volta, um quadrado azul. Auto: a música conduz; botões Triádico / Blocos fixam (tecla T)"><b>9</b> Triádico ↔ Blocos</button>
@@ -119,12 +119,11 @@
         <b class="scn-name" id="scn-name">—</b>
         <label><span id="scn-speed-lbl">Velocidade</span> <input type="range" id="scn-speed" min="0.2" max="3" step="0.1" value="1" /><output for="scn-speed">1.0×</output></label>
         <label>Perspectiva <input type="range" id="scn-persp" min="0.5" max="2.5" step="0.05" value="1" /><output for="scn-persp">1.00×</output></label>
-        <div class="seg only-s7" id="scn-text" role="group" aria-label="Texto da instalação BENO (tecla T)">
-          <button data-t="auto" type="button" title="FESTA LÁ EM CIMA; a percussão (máquina PERC) troca pra BENO letra por letra; quando ela sai (uns 2 compassos sem percussão), volta FESTA LÁ EM CIMA, letra por letra">Auto</button>
-          <button data-t="beno" type="button" title="Fica em BENO">BENO</button>
-          <button data-t="festa" type="button" title="Fica em FESTA LÁ EM CIMA">Festa lá em cima</button>
+        <div class="seg only-s7" id="scn-text" role="group" aria-label="Qual acorde aparece no teclado (tecla T)">
+          <button data-t="musica" type="button" title="O acorde da música: Dó menor; no trig 14 do Cycles (passo 14 do compasso, pelo MIDI Clock) ou com a nota Si♭, Si♭ maior. O SHAPE abre ou inverte o acorde">Dó m · Si♭ no 14</button>
+          <button data-t="knob" type="button" title="O tipo de acorde vem do knob SHAPE do Cycles (os 38 do manual), a nota do trig e o PITCH da pista">SHAPE do Cycles</button>
         </div>
-        <label class="only-s7 scn-msg">Mensagem <input id="scn-msg" type="text" maxlength="80" autocomplete="off" spellcheck="false" placeholder="5 anos de festa · vem dançar com a gente" aria-label="Mensagem que aparece embaixo de 5 DE DEZEMBRO" /></label>
+        <label class="only-s7 scn-msg">Lineup <input id="scn-msg" type="text" maxlength="160" autocomplete="off" spellcheck="false" placeholder="THALES, MARILIN (MG), BENO (RJ), TOMÉ, VICENTE DE CASTRO" aria-label="Nomes do lineup, separados por vírgula: trocam no kick depois de cada troca de cor" /></label>
         <div class="seg only-pt" id="scn-morph" role="group" aria-label="Portais ↔ Tear: quem conduz a travessia (tecla T)">
           <button data-m="auto" type="button" title="A música conduz: uma frase nos portais, meia frase atravessando pro tear, uma frase no tear, meia frase voltando (conta os compassos do MIDI Clock; parada, a história espera)">Auto</button>
           <button data-m="portais" type="button" title="Atravessa pros portais e fica lá">Portais</button>
@@ -301,12 +300,12 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="js/cycles-analise.js?v=71"></script>
-  <script src="js/p2-ouvido.js?v=71"></script>
-  <script src="js/fm-engine.js?v=71"></script>
-  <script src="js/fm-figures.js?v=71"></script>
-  <script src="js/cycles.js?v=71"></script>
-  <script src="js/fm-panel.js?v=71"></script>
-  <script type="module" src="js/projeto2.js?v=71"></script>
+  <script src="js/cycles-analise.js?v=72"></script>
+  <script src="js/p2-ouvido.js?v=72"></script>
+  <script src="js/fm-engine.js?v=72"></script>
+  <script src="js/fm-figures.js?v=72"></script>
+  <script src="js/cycles.js?v=72"></script>
+  <script src="js/fm-panel.js?v=72"></script>
+  <script type="module" src="js/projeto2.js?v=72"></script>
 </body>
 </html>
