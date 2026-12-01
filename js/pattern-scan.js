@@ -71,7 +71,7 @@
   // phase: em que tick (0–5) cai cada 1/16; locked: a posição no pattern é conhecida — pelo PLAY do Cycles, ou
   // (se ele já estava tocando quando o MIDI conectou) pela PARTITURA: as notas que chegam são encaixadas no mapa
   const C = { running: false, nRef: -1, tRef: 0, p16: 0, tickP: 0, lastTs: -9, ticks: -1, ts: [], planned: new Int32Array(6).fill(-1), patStart: 0, queued: null,
-    phase: null, locked: false, lockBy: '', obs: [], lastNoteT: -9, missRun: 0, chk: [] };
+    phase: null, locked: false, lockBy: '', obs: [], lastNoteT: -9, missRun: 0, chk: [], chkK: 0, fixes: 0 };
   const clockOK = () => C.locked && C.phase != null && C.p16 > 0 && C.nRef >= 0 && now() - C.lastTs < 0.3 && (C.running || now() - C.lastNoteT < 2);
   const stepTime = (n) => C.tRef + (n - C.nRef) * C.p16;
   const posOf = (n, P = pat()) => ((((n - C.patStart) % P.len) + P.len) % P.len);
@@ -114,6 +114,16 @@
     C.phase = ph; C.patStart = best; C.locked = true; C.lockBy = 'partitura'; C.obs = []; C.missRun = 0; C.chk = [];
     C.nRef = (C.ticks - ph - k) / 6; C.tRef = C.lastTs - k * C.tickP; C.planned.fill(-1);
     plan();
+  }
+  // a contagem dos passos está certa? as últimas notas contra a partitura, na posição atual e deslocadas
+  function realign(P) {
+    const sc = (o) => { let v = 0; for (const x of C.chk) v += P.tr[x.tr].on[(((x.n - C.patStart - o) % P.len) + P.len) % P.len]; return v / C.chk.length; };
+    const cur = sc(0); if (cur >= 0.75) return false;
+    let best = 0, bs = cur, second = 0;
+    for (let o = 1; o < P.len; o++) { const v = sc(o); if (v > bs) { second = bs; bs = v; best = o; } else if (v > second) second = v; }
+    if (!best || bs < 0.85 || bs - Math.max(second, cur) < 0.2) return false;
+    C.patStart += best; C.fixes++; C.chk = []; cancelAll(); plan();   // corrigida: o pattern estava deslocado
+    return true;
   }
   function posAt(ts, tr) {
     if (clockOK()) { const n = Math.round(C.nRef + (ts - C.tRef) / C.p16); return posOf(n); }
@@ -213,10 +223,8 @@
     if (!clockOK()) return 'livre';
     const P = pat(), M = P.tr[tr], n = Math.round(C.nRef + (ts - C.tRef) / C.p16), pos = posOf(n, P), cyc = cycleOf(n, P);
     R.flashT = now(); R.flashPos = pos;
-    if (C.lockBy === 'partitura' && M.on.slice(0, P.len).some(Boolean) && R.lastN !== n) {   // (pelo PLAY a posição é certa: nota fora do mapa é trig novo, que o mapa aprende)
-      C.chk.push(M.on[pos] ? 1 : 0); if (C.chk.length > 16) C.chk.shift();
-      if (C.chk.length >= 12 && C.chk.filter((x) => !x).length >= 8) { C.locked = false; C.lockBy = ''; C.chk = []; C.obs = []; cancelAll(); observe(tr, ts); return 'livre'; }
-    }
+    { const cnt = M.on.slice(0, P.len).reduce((a, b) => a + b, 0);
+      if (cnt > 0 && cnt < P.len && R.lastN !== n) { C.chk.push({ tr, n }); if (C.chk.length > 32) C.chk.shift(); if (++C.chkK % 8 === 0 && C.chk.length >= 16 && realign(P)) return 'livre'; } }
     if (R.lastN === n) { R.flashKind = 'livre'; return 'livre'; }   // 2ª nota no mesmo passo (retrig): passa direto
     R.lastN = n;
     M.note[pos] = nt;
@@ -277,7 +285,7 @@
       b.className = (M.on[s] ? 'on src' + M.src[s] + (M.conf[s] < CONF_ON ? ' weak' : '') : '') + (R.flashPos === s && t - R.flashT < 0.15 ? ' hit ' + R.flashKind : '');
     });
     const fm = root.CyclesFM, bpm = C.p16 ? 15 / C.p16 : 0;
-    const where = C.locked ? (C.lockBy === 'play' ? 'posição pelo PLAY' : 'posição pela partitura (sem o PLAY)') : C.tickP > 0 ? 'procurando a posição pela partitura…' : '';
+    const where = (C.locked ? (C.lockBy === 'play' ? 'posição pelo PLAY' : 'posição pela partitura (sem o PLAY)') : C.tickP > 0 ? 'procurando a posição pela partitura…' : '') + (C.fixes ? ` · contagem corrigida ${C.fixes}×` : '');
     const hdr = `SCAN · ${S.cur} · ${P.len} passos · ${clockOK() ? bpm.toFixed(1) + ' BPM pelo clock · ' + where : C.tickP > 0 && now() - C.lastTs < 0.3 ? 'clock chegando · ' + where : 'sem MIDI Clock — no Cycles: [SETTINGS] → MIDI → SYNC → CLK OUT = ON (sem ele nada é antecipado; o trig 14 sai pelo ritmo do acorde)'} · compensação ${S.comp} ms · ${S.on ? 'antecipando' : 'desligado (só MIDI)'}`;
     const f1 = (x, p) => (Number.isFinite(x) ? (p && x >= 0 ? '+' : '') + x.toFixed(1) : '—');
     const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN), sd = (a) => { if (a.length < 2) return NaN; const m = avg(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1)); };
@@ -311,7 +319,7 @@
     tick, start, stop, cont, note, setPattern, queuePattern, posAt,
     onFire: (fn) => { onFire = fn; }, onMiss: (fn) => { onMiss = fn; },
     ui: () => { bindUI(); ui(); }, refresh,
-    state: () => ({ on: S.on, comp: S.comp, pattern: S.cur, len: pat().len, clock: clockOK(), lock: C.locked ? C.lockBy : 'procurando', bpm: C.p16 ? 15 / C.p16 : 0, patStart: C.patStart, pending: preds.size,
+    state: () => ({ on: S.on, comp: S.comp, pattern: S.cur, len: pat().len, clock: clockOK(), lock: C.locked ? C.lockBy : 'procurando', fixes: C.fixes, bpm: C.p16 ? 15 / C.p16 : 0, patStart: C.patStart, pending: preds.size,
       tracks: ST.map((A, tr) => ({ pred: A.pred, conf: A.conf, miss: A.miss, early: A.early, free: A.free, err: A.err.slice(), alive: RT[tr].alive, prevendo: allowed(tr) })),
       map: pat().tr.map((M) => { const o = []; for (let s = 0; s < pat().len; s++) if (M.on[s]) o.push(s + 1); return o; }),
       weak: pat().tr.map((M) => { const o = []; for (let s = 0; s < pat().len; s++) if (M.on[s] && M.conf[s] < CONF_ON) o.push(s + 1); return o; }) }),
