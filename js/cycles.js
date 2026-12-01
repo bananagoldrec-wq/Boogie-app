@@ -39,7 +39,7 @@
     ["reverb", "Reverb send", "brilho"],
   ];
   const STORE_KEY = "cycles-visual-v1";
-  const APP_VERSION = 84;
+  const APP_VERSION = 85;
   // quanto a imagem se mexe (câmera, zoom do kick, empurrões): o padrão é suave
   const MOTION = { suave: 0.4, medio: 0.7, intenso: 1 };
   const motionK = () => MOTION[settings.motion] ?? 0.4;
@@ -2162,7 +2162,7 @@
   // tamanho do vídeo: nos formatos fixos, 3840×2160 ou 2160×3840; na tela inteira, o formato da tela com o lado maior em 3840
   function recSize(b) {
     const f = FORMATS[fmtOf()];
-    if (f.r) return f.r >= 1 ? { w: REC_LONG, h: REC_SHORT } : { w: REC_SHORT, h: REC_LONG };
+    if (f.r) return { w: f.out[0], h: f.out[1] };
     const k = Math.min(REC_LONG / Math.max(b.w, b.h), REC_SHORT / Math.min(b.w, b.h));
     return { w: even(b.w * k), h: even(b.h * k) };
   }
@@ -2308,12 +2308,15 @@
   window.CyclesRec = { start: recStart, stop: recStop, toggle: toggleRec, recording: () => !!rec.mr, size: () => (rec.cv ? [rec.cv.width, rec.cv.height] : null), mime: () => rec.mime || "" };
 
   // ---------- formato: a tela inteira, horizontal 16:9 ou vertical 9:16 ----------
-  // Nos formatos fixos o palco vira um quadro exato no meio da tela (o que se vê é o que grava) e as cenas se
-  // rearrumam nele (a sessão 6 tem o cartaz em pé). Tecla V ou o botão troca: Tela → 16:9 → 9:16.
+  // Nos formatos fixos o palco vira um quadro 16:9 exato no meio da tela (a imagem normal, sem cortar nada).
+  // No 16:9 o vídeo sai 3840×2160; no 9:16 sai em pé, 2160×3840, com essa mesma imagem inteira no meio e
+  // faixas pretas em cima e embaixo (pra encaixar num vídeo vertical). Tecla V ou o botão: Tela → 16:9 → 9:16.
   const FORMATS = {
     tela: { r: 0, name: "tela inteira", label: "▭ Tela" },
-    h: { r: 16 / 9, name: "horizontal 16:9", label: "▭ 16:9" },
-    v: { r: 9 / 16, name: "vertical 9:16", label: "▯ 9:16" },
+    h: { r: 16 / 9, out: [3840, 2160], name: "horizontal 16:9", label: "▭ 16:9",
+      say: "o quadro na tela é o que grava (3840×2160)" },
+    v: { r: 16 / 9, out: [2160, 3840], name: "vertical 9:16", label: "▯ 9:16",
+      say: "o vídeo sai em pé (2160×3840) com a imagem inteira do quadro no meio, faixas pretas em cima e embaixo" },
   };
   const fmtOf = () => (FORMATS[settings.format] ? settings.format : "tela");
   function fitFormat() {
@@ -2341,7 +2344,7 @@
     if (rec.mr || rec.starting) { hintOrToast("Pare a gravação antes de trocar o formato"); return; }
     settings.format = FORMATS[k] ? k : "tela"; save();
     fitFormat(); fmtUI();
-    if (say) hintOrToast("Formato: " + FORMATS[fmtOf()].name + (fmtOf() === "tela" ? "" : " — o quadro na tela é o que grava"));
+    if (say) { const f = FORMATS[fmtOf()]; hintOrToast("Formato: " + f.name + (f.say ? " — " + f.say : "")); }
   }
   const nextFormat = () => setFormat({ tela: "h", h: "v", v: "tela" }[fmtOf()]);
   window.CyclesFormato = { set: setFormat, next: nextFormat, get: fmtOf, fit: fitFormat };
