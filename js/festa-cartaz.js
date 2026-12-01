@@ -510,7 +510,7 @@ export function createFestaPoster(canvas, opts = {}) {
       brush(g, N, Math.max(0.8, H * (green ? 0.0045 : 0.0035)) * (lineFrom === 4 ? 0.6 + 0.4 * Math.sin(j) : 1) * (0.35 + 0.65 * sc));
     }
     g.globalAlpha = 1;
-    keyboard(g, W, H, P, [-0.05, 0.1], [1.05, 0.66], 0.3, 0, NY, P.yel, t, vis);
+    keyboard(g, W, H, P, [0.02, 0.12], [1.05, 0.66], 0.3, 0, NY, P.yel, t, vis);   // a 1ª tecla (dó 3) inteira dentro do quadro
     keyboard(g, W, H, P, [0.3, 1.12], [1.08, 0.5], 0.27, NY, NC, P.cream, t, vis);
   }
   // um teclado em 3D: uma tábua em faixa diagonal que gira devagar (perspectiva), teclas com altura. As teclas
