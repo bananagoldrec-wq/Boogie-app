@@ -1,3 +1,6 @@
+/* fontes do cartaz da sessão 6 (licença OFL, em fonts/) */
+@font-face{font-family:"Anton";src:url("../fonts/anton/Anton-Regular.ttf") format("truetype");font-display:swap}
+@font-face{font-family:"Shrikhand";src:url("../fonts/shrikhand/Shrikhand-Regular.ttf") format("truetype");font-display:swap}
 /* Cycles Visual — palco escuro, controles discretos estilo Elektron. */
 :root{
   --bg:#0d0d10;
@@ -255,6 +258,7 @@ body:not(.proj-2) .only-p2,body.proj-2 .only-p1{display:none!important}
 /* só o Projeto 2 (escada) usa o chord; as outras cenas têm fundo claro: aviso inicial em tinta escura */
 body[data-scene="3"] #p2-lights span[data-k="chord"],body[data-scene="4"] #p2-lights span[data-k="chord"],body[data-scene="5"] #p2-lights span[data-k="chord"],body[data-scene="6"] #p2-lights span[data-k="chord"]{display:none}
 body:not([data-scene="7"]) .only-s7{display:none!important}
+.scn-msg input{width:min(320px,60vw);padding:5px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel-2);color:inherit;font:inherit;font-size:13px}
 body:not(.morph) .only-pt{display:none!important}
 #scn-morph button{font-size:12px;padding:5px 9px}
 /* travessia entre dois mundos: a moldura da janela (faixa na cor do sentido + contorno preto), recortada por forma */

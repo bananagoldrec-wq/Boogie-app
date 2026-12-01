@@ -17,7 +17,7 @@
 import { createBauhausOrbital } from './bauhaus-orbital-024.js';
 import { createInfiniteMicrocosmos } from './infinite-microcosmos-030.js';
 import { createImpossibleCity, createMagneticBallet } from './bauhaus-scenes.js';
-import { createBenoRhythmic } from './beno-rhythmic.js';
+import { createFestaPoster } from './festa-cartaz.js';
 import { createPortalTunnel, createInfiniteLoom, createLightModulator } from './bauhaus-infinito.js';
 import { createCrossing } from './cruzamento.js';
 import { createTriadicBallet, createPointLine, createAlbersSquare, createBuildingBlocks, createColorCircle, createLightPlay, createConstellations } from './bauhaus-oficinas.js';
@@ -47,7 +47,7 @@ const SCENES = {
   5: { canvas: 'canvas5', make: createImpossibleCity, ...XS('031 · Impossible City') },
   6: { canvas: 'canvas6', make: createMagneticBallet, ...XS('032 · Magnetic Ballet') },
   // a 1ª faixa desta instalação é a INTENSIDADE (0–200%), não a velocidade
-  7: { canvas: 'canvas7', make: createBenoRhythmic, name: 'BENO — Festa Lá em Cima',
+  7: { canvas: 'canvas7', make: createFestaPoster, name: 'Festa Lá em Cima · 5 de Dezembro · Fortaleza',
     speed: [0, 2, 0.05, 1], speedLabel: 'Intensidade', speedFn: 'setIntensity', speedFmt: (v) => Math.round(v * 100) + '%',
     persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×', text: true },
   8: { canvas: 'canvas8', make: () => makeGroup('pt'), group: 'pt', side: 0, ...XS('Portais do Infinito ↔ Tear') },
@@ -217,6 +217,9 @@ if (ctlPersp) ctlPersp.addEventListener('input', () => {
   try { localStorage.setItem(key(proj, 'persp'), ctlPersp.value); } catch { /* idem */ }
 });
 
+// ---------- a mensagem do cartaz (sessão 6): embaixo de 5 DE DEZEMBRO, guardada neste aparelho ----------
+const msgIn = document.getElementById('scn-msg');
+if (msgIn) msgIn.addEventListener('input', () => { if (current && current.setMessage) { current.setMessage(msgIn.value); lsSet('cv-festa-msg', msgIn.value); } });
 // ---------- texto da instalação BENO (Auto: troca com a música · BENO · FESTA LÁ EM CIMA) ----------
 const textBtns = document.querySelectorAll('#scn-text button');
 function refreshText() {
@@ -250,6 +253,7 @@ function setProject(n, save = true) {
     current = SCENES[n].make(document.getElementById(SCENES[n].canvas));
     if (FM) FM.setScene(g ? GROUPS[g].fm[savedSide(g)] : n);
     if (SCENES[n].text && current.setText) { let tx = 'auto'; try { tx = localStorage.getItem('cv-beno-text') || 'auto'; } catch { /* idem */ } current.setText(tx); }
+    if (SCENES[n].text && current.setMessage) { const m = lsGet('cv-festa-msg', null); if (m != null) current.setMessage(m); if (msgIn) msgIn.value = current.getMessage(); }
   }
   applyControls(n);
   tabs.forEach((b) => {
