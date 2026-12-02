@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-build="1">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Chegadas · os DJs que eu recebo no Rio: viagem, hospedagem, datas, checklist e mensagens." />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <meta name="theme-color" content="#111111" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Chegadas" />
+  <title>chegadas · rio</title>
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon-chegadas.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-chegadas-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-chegadas-512.png" />
+  <link rel="manifest" href="manifest-chegadas.json?v=1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/chegadas.css?v=1" />
+</head>
+<body>
+
+  <!-- Topo: o painel do aeroporto -->
+  <header class="board-head">
+    <div class="bh-row">
+      <div id="flap-title" class="flap-title" aria-label="Chegadas"></div>
+      <span id="sync-dot" class="sync-dot" title="Sincronização"></span>
+    </div>
+    <div class="bh-sub">
+      <span>Rio de Janeiro · GIG / SDU</span>
+      <span id="rio-clock" class="rio-clock"></span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" type="button" data-tab="chegadas" role="tab">Chegadas</button>
+    <button class="tab" type="button" data-tab="agenda" role="tab">Agenda</button>
+  </nav>
+
+  <!-- Chegadas: quem vem, quando, e como está -->
+  <main id="view-chegadas" class="view" hidden>
+    <section class="board" aria-label="Quadro de chegadas">
+      <div class="board-cols"><span>Chega</span><span>Artista · de onde</span><span>Status</span></div>
+      <ol id="board-list" class="board-list"></ol>
+    </section>
+
+    <form id="add-guest" class="add-row" autocomplete="off">
+      <input id="ag-nome" type="text" placeholder="Nome de quem vem (DJ, coletivo, sound system)" aria-label="Nome de quem vem" />
+      <button class="btn btn-primary" type="submit">+ Receber</button>
+    </form>
+
+    <h3 class="sub-title">Próximas datas</h3>
+    <div id="next-gigs" class="gig-list"></div>
+  </main>
+
+  <!-- Agenda: quem está no Rio em cada dia e as datas marcadas -->
+  <main id="view-agenda" class="view" hidden>
+    <div class="month-nav">
+      <button id="prev-month" type="button" aria-label="Mês anterior">‹</button>
+      <span id="month-label">—</span>
+      <button id="next-month" type="button" aria-label="Próximo mês">›</button>
+      <button id="today-btn" class="btn btn-small" type="button">Hoje</button>
+    </div>
+    <div id="undated" class="undated"></div>
+    <section class="cal-wrap">
+      <div class="cal-weekdays">
+        <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+      </div>
+      <div id="cal-grid" class="cal-grid"></div>
+    </section>
+    <div id="cal-legend" class="cal-legend"></div>
+    <h3 class="sub-title">Datas do mês</h3>
+    <div id="month-gigs" class="gig-list"></div>
+  </main>
+
+  <div id="backdrop" class="panel-backdrop" hidden></div>
+
+  <!-- Ficha de quem vem -->
+  <aside id="guest-panel" class="side-panel" hidden aria-label="Ficha">
+    <div id="gp-head" class="gp-head">
+      <div class="gp-top">
+        <span id="gp-flag" class="gp-flag">🌍</span>
+        <span id="gp-status" class="gp-status"></span>
+        <button class="icon-btn" type="button" data-close aria-label="Fechar">×</button>
+      </div>
+      <input data-f="nome" class="gp-name" type="text" aria-label="Nome" autocomplete="off" />
+      <input data-f="quem" class="gp-quem" type="text" placeholder="coletivo, projeto, quantas pessoas…" aria-label="Quem é" autocomplete="off" />
+      <div class="gp-actions">
+        <button id="gp-wa" class="pill" type="button">WhatsApp</button>
+        <button id="gp-ig" class="pill" type="button">Instagram</button>
+        <button id="gp-welcome" class="pill pill-accent" type="button">✉ Boas-vindas (EN)</button>
+        <button id="gp-pitch" class="pill pill-accent" type="button">✉ Oferecer pras casas</button>
+      </div>
+    </div>
+
+    <div class="panel-body">
+      <section class="gp-sec">
+        <h3>✈ Viagem</h3>
+        <div class="field-row">
+          <div class="field">
+            <label for="gf-origem">País</label>
+            <input id="gf-origem" data-f="origem" type="text" list="countries" placeholder="Ex.: Eslovênia" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="gf-cidade">Cidade</label>
+            <input id="gf-cidade" data-f="cidade" type="text" placeholder="Ex.: Ljubljana" autocomplete="off" />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="gf-previsao">Previsão (enquanto não tem data)</label>
+            <input id="gf-previsao" data-f="previsao" type="text" placeholder="Ex.: jan/fev 2027" autocomplete="off" />
+          </div>
+          <div class="field field-narrow">
+            <label for="gf-pessoas">Pessoas</label>
+            <input id="gf-pessoas" data-f="pessoas" type="number" min="1" inputmode="numeric" placeholder="1" />
+          </div>
+        </div>
+
+        <div class="trip">
+          <div class="trip-leg">
+            <div class="trip-label">Chegada</div>
+            <div class="trip-fields">
+              <div class="field"><label for="gf-cd">Dia</label><input id="gf-cd" data-f="chegadaData" type="date" /></div>
+              <div class="field"><label for="gf-ch">Hora</label><input id="gf-ch" data-f="chegadaHora" type="time" /></div>
+              <div class="field"><label for="gf-cv">Voo / aeroporto</label><input id="gf-cv" data-f="chegadaVoo" type="text" placeholder="Ex.: TP 75 · GIG" autocomplete="off" /></div>
+            </div>
+          </div>
+          <div class="trip-leg">
+            <div class="trip-label">Partida</div>
+            <div class="trip-fields">
+              <div class="field"><label for="gf-pd">Dia</label><input id="gf-pd" data-f="partidaData" type="date" /></div>
+              <div class="field"><label for="gf-ph">Hora</label><input id="gf-ph" data-f="partidaHora" type="time" /></div>
+              <div class="field"><label for="gf-pv">Voo / aeroporto</label><input id="gf-pv" data-f="partidaVoo" type="text" placeholder="Ex.: TP 74 · GIG" autocomplete="off" /></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="gf-hosp">Onde fica</label>
+          <textarea id="gf-hosp" data-f="hospedagem" rows="2" placeholder="Endereço, quem recebe, chave, wi-fi…"></textarea>
+        </div>
+        <div class="field">
+          <label for="gf-transfer">Transfer do aeroporto</label>
+          <input id="gf-transfer" data-f="transfer" type="text" placeholder="Quem busca / Uber / van…" autocomplete="off" />
+        </div>
+      </section>
+
+      <section class="gp-sec">
+        <h3>🎧 Datas no Rio <span id="gp-gig-count" class="sec-count"></span></h3>
+        <ul id="gp-gigs" class="gig-list gig-list-compact"></ul>
+        <button id="gp-add-gig" class="btn" type="button">+ Data</button>
+      </section>
+
+      <section class="gp-sec">
+        <h3>✓ Checklist <span id="gp-check-count" class="sec-count"></span></h3>
+        <div id="gp-check-bar" class="progress"><span></span></div>
+        <ul id="gp-check" class="checklist"></ul>
+        <form id="gp-check-add" class="add-row add-row-tight" autocomplete="off">
+          <input id="gp-check-input" type="text" placeholder="Outro item…" aria-label="Novo item do checklist" />
+          <button class="btn" type="submit">+</button>
+        </form>
+      </section>
+
+      <section class="gp-sec">
+        <h3>☎ Contato e material</h3>
+        <div class="field-row">
+          <div class="field">
+            <label for="gf-wa">WhatsApp (com código do país)</label>
+            <input id="gf-wa" data-f="whatsapp" type="tel" placeholder="+386 40 123 456" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="gf-ig">Instagram</label>
+            <input id="gf-ig" data-f="instagram" type="text" placeholder="@perfil" autocomplete="off" />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="gf-email">E-mail</label>
+            <input id="gf-email" data-f="email" type="email" placeholder="nome@exemplo.com" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="gf-link">Link pra ouvir</label>
+            <input id="gf-link" data-f="link" type="url" placeholder="SoundCloud, Mixcloud, RA…" autocomplete="off" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="gf-bio">Bio curta (vai na mensagem pras casas)</label>
+          <textarea id="gf-bio" data-f="bio" rows="3" placeholder="Quem é, que som toca, onde já tocou…"></textarea>
+        </div>
+      </section>
+
+      <section class="gp-sec">
+        <h3>✎ Notas</h3>
+        <textarea data-f="notas" rows="4" placeholder="Comida, alergias, o que querem conhecer, equipamento que trazem…" aria-label="Notas"></textarea>
+      </section>
+
+      <div class="panel-actions">
+        <button id="gp-delete" class="btn btn-danger" type="button">Tirar da lista</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Data (gig) -->
+  <div id="gig-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="gig-title">
+      <div class="modal-head">
+        <h2 id="gig-title">Nova data</h2>
+        <button class="icon-btn" type="button" data-modal-close aria-label="Fechar">×</button>
+      </div>
+      <div class="field">
+        <label for="gg-guest">Quem toca</label>
+        <select id="gg-guest"></select>
+      </div>
+      <div class="field-row">
+        <div class="field"><label for="gg-data">Dia</label><input id="gg-data" type="date" /></div>
+        <div class="field field-narrow"><label for="gg-hora">Hora</label><input id="gg-hora" type="time" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label for="gg-casa">Casa / festa</label><input id="gg-casa" type="text" placeholder="Ex.: Festa X no Bar Y" autocomplete="off" /></div>
+        <div class="field"><label for="gg-bairro">Bairro</label><input id="gg-bairro" type="text" placeholder="Ex.: Botafogo" autocomplete="off" /></div>
+      </div>
+      <div class="field">
+        <label>Status</label>
+        <div id="gg-status" class="seg" role="radiogroup" aria-label="Status"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label for="gg-cache">Cachê</label><input id="gg-cache" type="text" placeholder="Ex.: R$ 1.500 + porta" autocomplete="off" /></div>
+        <div class="field"><label for="gg-contato">Contato da casa</label><input id="gg-contato" type="text" placeholder="Nome" autocomplete="off" /></div>
+      </div>
+      <div class="field">
+        <label for="gg-tel">WhatsApp da casa</label>
+        <input id="gg-tel" type="tel" placeholder="21 99999-9999" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="gg-obs">Observações</label>
+        <textarea id="gg-obs" rows="2" placeholder="Horário do set, equipamento, line-up…"></textarea>
+      </div>
+      <div class="panel-actions">
+        <button id="gg-save" class="btn btn-primary" type="button">Salvar</button>
+        <button id="gg-msg" class="btn" type="button">✉ Mensagem pra casa</button>
+        <button id="gg-delete" class="btn btn-danger" type="button" hidden>Apagar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mensagem pronta -->
+  <div id="msg-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="msg-title">
+      <div class="modal-head">
+        <h2 id="msg-title">Mensagem</h2>
+        <button class="icon-btn" type="button" data-modal-close aria-label="Fechar">×</button>
+      </div>
+      <p id="msg-hint" class="hint"></p>
+      <div id="msg-sign-row" class="field">
+        <label for="msg-sign">Assinado por</label>
+        <input id="msg-sign" type="text" placeholder="Seu nome" autocomplete="off" />
+      </div>
+      <textarea id="msg-text" class="msg-text" rows="12" aria-label="Texto da mensagem"></textarea>
+      <div class="panel-actions">
+        <button id="msg-wa" class="btn btn-primary" type="button">Abrir no WhatsApp</button>
+        <button id="msg-copy" class="btn" type="button">Copiar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Um dia da agenda -->
+  <div id="day-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="day-title">
+      <div class="modal-head">
+        <div>
+          <h2 id="day-title">Dia</h2>
+          <div id="day-sub" class="panel-sub"></div>
+        </div>
+        <button class="icon-btn" type="button" data-modal-close aria-label="Fechar">×</button>
+      </div>
+      <div id="day-body"></div>
+      <div class="panel-actions">
+        <button id="day-add" class="btn btn-primary" type="button">+ Data neste dia</button>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="countries"></datalist>
+
+  <!-- Trava de senha -->
+  <div id="login-gate" class="login-gate" hidden>
+    <form id="login-form" class="login-card">
+      <div class="login-brand">CHEGADAS</div>
+      <div class="login-sub">Rio de Janeiro · GIG / SDU</div>
+      <div class="field">
+        <label for="login-password">Senha</label>
+        <input id="login-password" type="password" autocomplete="current-password" required />
+      </div>
+      <div id="login-error" class="error" hidden>Senha incorreta.</div>
+      <button class="btn btn-primary" type="submit">Entrar</button>
+    </form>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="js/chegadas.js?v=1"></script>
+</body>
+</html>

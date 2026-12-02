@@ -564,3 +564,50 @@ cena é renderizada numa textura e um passe final aplica as distorções (snare,
 clap, acento). Resolução interna ~1,2 Mpx. Ajustes no aparelho
 (`localStorage`, chave `cycles-visual-v1`). Ao mexer nos arquivos, suba o
 `?v=` no `cycles.html` e o `APP_VERSION` em `js/cycles.js` (aparece no ⚙).
+
+---
+
+# ✈️ Chegadas · DJs que eu recebo no Rio
+
+App pra receber a galera de fora que vem tocar no Rio e ajudar a bookar.
+Abre em `chegadas.html` (senha: `chegadas`, em `APP_PASSWORD` no topo de
+`js/chegadas.js` — trava visitante casual, não é segurança de verdade).
+Visual de painel de aeroporto (letreiro de palhetas, preto e âmbar, relógio
+do Rio).
+
+- **Chegadas** — o quadro com quem vem: dia que chega e que vai, de onde
+  (com bandeira), quantas datas fechadas/em conversa e o checklist. Status
+  como no aeroporto: *A confirmar* (sem data ainda, mostra a previsão),
+  *Confirmado* (chega em X dias), *Chega hoje*, *No Rio* (dia X de Y) e
+  *Partiu*. Embaixo, **+ Receber** cria uma ficha nova e a lista das
+  próximas datas de todo mundo.
+- **Ficha** (toca no nome) — viagem (país, cidade, previsão, pessoas,
+  chegada e partida com dia/hora/voo, onde fica, transfer), **datas no Rio**
+  (casa/festa, bairro, cachê, contato e status: sondando → proposta →
+  fechado → tocou, ou caiu), **checklist** (passagem, hospedagem, transfer,
+  press kit, rider, divulgação, pagamentos…; dá pra tirar e pôr itens),
+  contato (WhatsApp, Instagram, e-mail, link pra ouvir, bio) e notas. Tudo
+  grava sozinho ao sair do campo.
+- **Mensagens prontas** — *Boas-vindas (EN)* pra pessoa, com chegada, onde
+  fica e as datas fechadas; *Oferecer pras casas* (PT) com período, bio,
+  link e Instagram — também sai de cada data, já com o WhatsApp da casa. O
+  texto abre editável, com "Abrir no WhatsApp" e "Copiar"; o nome que assina
+  fica guardado.
+- **Agenda** — mês a mês: uma barrinha colorida por pessoa nos dias em que
+  ela está no Rio, ✈︎↓/✈︎↑ na chegada e na partida, as datas de cada um
+  (tracejada enquanto não fecha) e os feriados do Rio, com o **Carnaval**
+  em destaque. Toca num dia pra ver quem está aqui e marcar uma data nele.
+  Quem ainda não tem data aparece numa faixa acima do calendário.
+
+Primeiras fichas (`SEED_GUESTS` no `js/chegadas.js`): **Jupi** (coletivo
+da Eslovênia), **Pitai Sound System** e **Antônio Castro** (Portugal), todos
+com previsão jan/fev 2027.
+
+Sincroniza pelo mesmo projeto Firebase **sem mexer nas regras**: os
+registros moram na coleção `pato_settings` (já liberada) com ids
+`ch__guests__…`, `ch__gigs__…` e `ch__config__geral`. Sem nuvem, segue
+salvando no aparelho e sobe o pendente quando conectar (a bolinha no topo
+fica verde quando está sincronizado). Ícones:
+`python3 tools/make_chegadas_icons.py`. Ao mexer em `js/chegadas.js`/
+`css/chegadas.css`, suba o `?v=` do `chegadas.html` e, junto, o
+`data-build` do `<html>` e o `BUILD` no topo do JS (os três iguais).
