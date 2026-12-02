@@ -1,13 +1,15 @@
 /* Chegadas · os DJs que eu recebo no Rio — lógica do app.
-   Mesma base dos apps da Bela Ciavatta e da Banana Gold: grava na hora no
-   aparelho e sincroniza pelo Firestore quando dá. Os registros moram na
-   coleção pato_settings (veja HOST_COLLECTION) como "ch__<tipo>__<id>":
+   Visual no estilo dos apps nativos da Apple (título grande, listas
+   agrupadas, abas embaixo, folhas que sobem). Mesma base dos apps da Bela
+   Ciavatta e da Banana Gold: grava na hora no aparelho e sincroniza pelo
+   Firestore quando dá. Os registros moram na coleção pato_settings (veja
+   HOST_COLLECTION) como "ch__<tipo>__<id>":
    - guests: quem vem (viagem, hospedagem, contato, checklist, notas);
    - gigs:   as datas de cada um no Rio (casa, dia, cachê, status);
    - config: o nome que assina as mensagens.
-   Quem já vem no app (SEED_GUESTS) é a base; o que for editado vira um doc
-   com o mesmo id por cima, e tirar da lista grava { deleted: true } pra
-   ele não voltar. */
+   Quem já vem no app (SEED_GUESTS / SEED_GIGS) é a base; o que for
+   editado vira um doc com o mesmo id por cima, e tirar da lista grava
+   { deleted: true } pra ele não voltar. */
 
 (() => {
   "use strict";
@@ -15,7 +17,7 @@
   /* BUILD tem que ser igual ao data-build do chegadas.html: suba os dois
      juntos com o ?v=. Se o HTML velho carregar o JS novo (cache),
      recarrega uma vez em vez de travar. */
-  const BUILD = "3";
+  const BUILD = "4";
   if (document.documentElement.dataset.build !== BUILD) {
     const tried = (() => { try { return sessionStorage.getItem("ch_build_reload") === BUILD; } catch (err) { return false; } })();
     if (!tried) {
@@ -41,13 +43,14 @@
   const LOCAL_KEY = "ch_local_v1";
 
   const MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-  const MONTH_BOARD = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+  const MONTH_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   const WEEKDAY_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
   const MONTH_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const WEEKDAY_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-  /* uma cor por pessoa — no quadro, na ficha e nas barras da agenda */
-  const COLORS = ["#ff7a45", "#2bb3a3", "#b77cf2", "#f2c12e", "#4c8dff", "#ff5d8f", "#7bc043", "#e0904a"];
+  /* uma cor por pessoa (as cores de sistema da Apple) */
+  const COLORS = ["#ff9500", "#30b0c7", "#af52de", "#ff2d55", "#5856d6", "#34c759", "#ffcc00", "#a2845e"];
 
   const GIG_STATUS = [
     { id: "sondando", nome: "Sondando" },
@@ -83,9 +86,9 @@
     whatsapp: "", instagram: "", email: "", link: "", bio: "", notas: "",
   };
 
-  /* Quem já vem no app: as primeiras chegadas (jan/fev 2027). Datas
-     combinadas no WhatsApp em 25/11/2026, ainda sem passagem: ficam
-     "previstas" até marcar "datas confirmadas" na ficha. */
+  /* Quem já vem no app. Datas combinadas no WhatsApp (25/11 e 02/12/2026),
+     ainda sem passagem: ficam "previstas" até marcar "datas confirmadas"
+     na ficha. Telefone não entra aqui (o site é público): vai na ficha. */
   const SEED_GUESTS = {
     jupi: {
       nome: "Juuuupi", quem: "Zoja e Mila · coletivo Juuuupi", origem: "Eslovênia", pessoas: "2",
@@ -102,7 +105,13 @@
       notas: "25/11 · Guido: \"28/01 → 21/02, kind of\" (datas aproximadas).",
       cor: COLORS[1], ordem: 2,
     },
-    antonio: { nome: "Antônio Castro", quem: "amigo de Portugal", origem: "Portugal", previsao: "jan/fev 2027", pessoas: "1", cor: COLORS[2], ordem: 3 },
+    antonio: {
+      nome: "Antônio Castro", quem: "C4STRO · amigo de Portugal", origem: "Portugal", pessoas: "1",
+      previsao: "30/12 → 17/01",
+      chegadaData: "2026-12-30", partidaData: "2027-01-17",
+      notas: "Ainda não fechou nenhuma gig — pediu contatos no Rio pra começar a mandar.\nEle mesmo já pediu à Vicky, do Arquivo.\n02/12 · mandou as datas: 30/12 → 17/01.",
+      cor: COLORS[2], ordem: 3,
+    },
   };
   Object.entries(SEED_GUESTS).forEach(([id, { feitos = [], ...g }]) => {
     const checklist = makeChecklist().map((c) => ({ ...c, feito: feitos.includes(c.id) }));
@@ -114,6 +123,10 @@
     "jupi-20fev": {
       guestId: "jupi", data: "2027-02-20", status: "sondando",
       obs: "25/11 · perguntei no grupo se dá pra marcar uma gig nesse dia.",
+    },
+    "antonio-arquivo": {
+      guestId: "antonio", casa: "Arquivo", contato: "Vicky", status: "sondando",
+      obs: "O próprio Antônio já pediu à Vicky.",
     },
   };
   const isSeedGig = (id) => Object.prototype.hasOwnProperty.call(SEED_GIGS, id);
@@ -138,7 +151,9 @@
     "Austrália", "África do Sul", "Nigéria", "Angola", "Cabo Verde", "Israel", "Turquia",
   ];
   const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-  const flagOf = (pais) => FLAGS[norm(pais)] || "🌍";
+  const flagOf = (pais) => FLAGS[norm(pais)] || "";
+
+  const CHEV = '<svg class="chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
 
   /* ── estado ────────────────────────────────────────────── */
   let today = new Date();
@@ -242,7 +257,7 @@
     }
     if (!warnedLocal) {
       warnedLocal = true;
-      showToast("Salvo neste aparelho — sobe pra nuvem quando a conexão voltar.");
+      showToast("Salvo neste aparelho. Sobe pra nuvem quando a conexão voltar.");
     }
     return "local";
   }
@@ -351,17 +366,13 @@
     return keyFromDate(dt);
   }
   const isKey = (k) => /^\d{4}-\d{2}-\d{2}$/.test(k || "");
-  function boardDate(key) {
+  function dayMon(key) {
     const dt = dateFromKey(key);
-    return `${pad2(dt.getDate())} ${MONTH_BOARD[dt.getMonth()]}`;
+    return `${dt.getDate()} ${MONTH_SHORT[dt.getMonth()]}`;
   }
   function shortBr(key) {
     const dt = dateFromKey(key);
     return `${pad2(dt.getDate())}/${pad2(dt.getMonth() + 1)}`;
-  }
-  function longBr(key) {
-    const dt = dateFromKey(key);
-    return `${WEEKDAY_SHORT[dt.getDay()]}, ${shortBr(key)}`;
   }
   function longEn(key) {
     const dt = dateFromKey(key);
@@ -373,6 +384,11 @@
   const $ = (sel) => document.querySelector(sel);
   const uid = (p) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const firstName = (nome) => String(nome || "").trim().split(/\s+/)[0] || "";
+  function initials(nome) {
+    const words = String(nome || "?").trim().split(/\s+/).filter((w) => /\p{L}|\d/u.test(w));
+    return ((words[0] || "?")[0] + (words[1] ? words[1][0] : "")).toUpperCase();
+  }
+  const avatar = (g, cls = "") => `<span class="avatar ${cls}" style="--c:${esc(g.cor || COLORS[0])}">${esc(initials(g.nome))}</span>`;
 
   function waDigits(raw) {
     const s = String(raw || "").trim();
@@ -438,34 +454,43 @@
     return isKey(g.partidaData) ? g.partidaData : g.chegadaData;
   }
   function inTown(g, key) {
-    if (!isKey(g.chegadaData)) return false;
-    const end = isKey(g.partidaData) ? g.partidaData : g.chegadaData;
-    return key >= g.chegadaData && key <= end;
+    return isKey(g.chegadaData) && key >= g.chegadaData && key <= stayEnd(g);
+  }
+  function stayText(g) {
+    if (!isKey(g.chegadaData)) return g.previsao || "Sem data ainda";
+    const ap = g.confirmado ? "" : "~";
+    return `${ap}${dayMon(g.chegadaData)}${isKey(g.partidaData) ? ` – ${ap}${dayMon(g.partidaData)}` : ""}`;
+  }
+  function gigSummary(g) {
+    const gs = gigsOf(g.id);
+    const fech = gs.filter(isClosed).length;
+    const conv = gs.filter(isTalking).length;
+    const parts = [];
+    if (fech) parts.push(`${fech} data${fech > 1 ? "s" : ""} fechada${fech > 1 ? "s" : ""}`);
+    if (conv) parts.push(`${conv} em conversa`);
+    return parts.join(", ") || "Sem datas";
   }
 
-  /* status do quadro, como no aeroporto */
+  /* status, como no painel do aeroporto */
   function guestStatus(g) {
-    if (!isKey(g.chegadaData)) {
-      return { code: "tbc", label: "A CONFIRMAR", sub: g.previsao || "sem data" };
-    }
+    if (!isKey(g.chegadaData)) return { code: "tbc", label: "A confirmar", sub: "" };
     const until = daysBetween(todayKey, g.chegadaData);
     if (until > 0 && !g.confirmado) {
-      return { code: "prev", label: "PREVISTO", sub: until === 1 ? "chega amanhã?" : `~${until} dias` };
+      return { code: "prev", label: "Previsto", sub: until === 1 ? "amanhã?" : `em ~${until} dias` };
     }
-    if (until > 1) return { code: "ok", label: "CONFIRMADO", sub: `chega em ${until} dias` };
-    if (until === 1) return { code: "ok", label: "CONFIRMADO", sub: "chega amanhã" };
-    if (until === 0) return { code: "hoje", label: "CHEGA HOJE", sub: g.chegadaHora ? `às ${g.chegadaHora}` : "hoje" };
-    const end = stayEnd(g);
-    if (todayKey <= end || !isKey(g.partidaData)) {
+    if (until > 1) return { code: "ok", label: "Confirmado", sub: `em ${until} dias` };
+    if (until === 1) return { code: "ok", label: "Confirmado", sub: "amanhã" };
+    if (until === 0) return { code: "hoje", label: "Chega hoje", sub: g.chegadaHora ? `às ${g.chegadaHora}` : "" };
+    if (todayKey <= stayEnd(g) || !isKey(g.partidaData)) {
       const day = -until + 1;
       if (isKey(g.partidaData)) {
         const total = daysBetween(g.chegadaData, g.partidaData) + 1;
         const left = daysBetween(todayKey, g.partidaData);
-        return { code: "rio", label: "NO RIO", sub: left === 0 ? "vai embora hoje" : `dia ${day} de ${total}` };
+        return { code: "rio", label: "No Rio", sub: left === 0 ? "vai hoje" : `dia ${day} de ${total}` };
       }
-      return { code: "rio", label: "NO RIO", sub: `dia ${day}` };
+      return { code: "rio", label: "No Rio", sub: `dia ${day}` };
     }
-    return { code: "foi", label: "PARTIU", sub: `em ${shortBr(g.partidaData)}` };
+    return { code: "foi", label: "Partiu", sub: dayMon(g.partidaData) };
   }
   const STATUS_ORDER = { rio: 0, hoje: 1, ok: 2, prev: 2, tbc: 3, foi: 4 };
   function sortedGuests() {
@@ -478,64 +503,72 @@
     });
   }
 
-  /* ── quadro de chegadas ─────────────────────────────────── */
+  /* ── listas ─────────────────────────────────────────────── */
   function renderBoard() {
     const list = $("#board-list");
     const arr = sortedGuests();
     if (!arr.length) {
-      list.innerHTML = `<li class="board-empty">Ninguém chegando por enquanto.</li>`;
+      list.innerHTML = `<li class="cell cell-empty">Ninguém chegando por enquanto.</li>`;
       return;
     }
     list.innerHTML = arr.map((g) => {
       const st = guestStatus(g);
-      const gs = gigsOf(g.id);
-      const fech = gs.filter(isClosed).length;
-      const conv = gs.filter(isTalking).length;
-      const ck = g.checklist || [];
-      const done = ck.filter((c) => c.feito).length;
-      const dated = isKey(g.chegadaData);
-      const ap = g.confirmado ? "" : "~";
-      const top = dated ? `${ap}${boardDate(g.chegadaData)}` : "— —";
-      const bot = dated ? (isKey(g.partidaData) ? `→ ${ap}${boardDate(g.partidaData)}` : "") : (g.previsao || "").toUpperCase();
-      const where = [g.cidade, g.origem].filter(Boolean).join(", ") || "de onde? preencher";
-      const meta = [];
-      if (fech) meta.push(`${fech} data${fech > 1 ? "s" : ""} fechada${fech > 1 ? "s" : ""}`);
-      if (conv) meta.push(`${conv} em conversa`);
-      if (!gs.length) meta.push("nenhuma data ainda");
-      if (ck.length) meta.push(`checklist ${done}/${ck.length}`);
-      return `<li><button class="board-row" type="button" data-guest="${esc(g.id)}" style="--c:${esc(g.cor || COLORS[0])}">
-        <span class="br-date"><b>${esc(top)}</b><small>${esc(bot)}</small></span>
-        <span class="br-who">
-          <b>${esc(g.nome || "sem nome")}</b>
-          <small><span class="br-flag">${flagOf(g.origem)}</span> ${esc(where)}</small>
-          <span class="br-meta">${esc(meta.join(" · "))}</span>
+      const flag = flagOf(g.origem);
+      const where = [g.cidade, g.origem].filter(Boolean).join(", ");
+      const people = Number(g.pessoas) > 1 ? `${g.pessoas} pessoas` : "";
+      const line3 = [[flag, where].filter(Boolean).join(" "), people, gigSummary(g)].filter(Boolean).join(" · ");
+      return `<li><button class="cell" type="button" data-guest="${esc(g.id)}">
+        ${avatar(g)}
+        <span class="cell-main">
+          <span class="cell-title">${esc(g.nome || "Sem nome")}</span>
+          <span class="cell-sub">${esc(stayText(g))}</span>
+          <span class="cell-meta">${esc(line3)}</span>
         </span>
-        <span class="br-status st-${st.code}"><b><i class="st-dot"></i>${esc(st.label)}</b><small>${esc(st.sub)}</small></span>
+        <span class="cell-trail">
+          <span class="status st-${st.code}">${esc(st.label)}</span>
+          ${st.sub ? `<span class="status-sub">${esc(st.sub)}</span>` : ""}
+        </span>
+        ${CHEV}
       </button></li>`;
     }).join("");
   }
 
-  function gigRow(gig, opts = {}) {
+  function dateBadge(gig) {
     const g = guests[gig.guestId];
-    const cor = g ? g.cor : "#888";
-    const when = isKey(gig.data) ? `${longBr(gig.data)}${gig.hora ? ` · ${gig.hora}` : ""}` : "sem dia";
-    const where = [gig.casa || "casa a definir", gig.bairro].filter(Boolean).join(" · ");
-    const who = opts.hideGuest || !g ? "" : `<b class="gr-who">${esc(g.nome)}</b>`;
-    return `<li><button class="gig-row st-${esc(gig.status || "sondando")}" type="button" data-gig="${esc(gig.id)}" style="--c:${esc(cor)}">
-      <span class="gr-when">${esc(when)}</span>
-      <span class="gr-main">${who}<span class="gr-where">${esc(where)}</span>${gig.cache ? `<span class="gr-cache">${esc(gig.cache)}</span>` : ""}</span>
-      <span class="chip chip-${esc(gig.status || "sondando")}">${esc(GIG_STATUS_NAME[gig.status] || "Sondando")}</span>
+    const c = g ? g.cor : "#8e8e93";
+    if (!isKey(gig.data)) return `<span class="date-badge is-empty" style="--c:${esc(c)}"><small>dia</small><b>?</b></span>`;
+    const dt = dateFromKey(gig.data);
+    return `<span class="date-badge" style="--c:${esc(c)}"><small>${MONTH_SHORT[dt.getMonth()]}</small><b>${dt.getDate()}</b></span>`;
+  }
+
+  function gigCell(gig, opts = {}) {
+    const g = guests[gig.guestId];
+    const when = isKey(gig.data) ? `${cap(WEEKDAY_SHORT[dateFromKey(gig.data).getDay()])}${gig.hora ? ` · ${gig.hora}` : ""}` : "Sem dia";
+    const casa = gig.casa || "Casa a definir";
+    const title = opts.hideGuest ? casa : (g ? g.nome : "?");
+    const sub = opts.hideGuest
+      ? [when, gig.bairro, gig.cache].filter(Boolean).join(" · ")
+      : [casa, when, gig.cache].filter(Boolean).join(" · ");
+    return `<li><button class="cell${gig.status === "caiu" ? " is-off" : ""}" type="button" data-gig="${esc(gig.id)}">
+      ${dateBadge(gig)}
+      <span class="cell-main">
+        <span class="cell-title">${esc(title)}</span>
+        <span class="cell-sub">${esc(sub)}</span>
+      </span>
+      <span class="tag tag-${esc(gig.status || "sondando")}">${esc(GIG_STATUS_NAME[gig.status] || "Sondando")}</span>
+      ${CHEV}
     </button></li>`;
   }
 
+  function gigGroup(arr, empty) {
+    return arr.length
+      ? `<ul class="group list">${arr.map((g) => gigCell(g)).join("")}</ul>`
+      : `<p class="section-footer section-footer-top">${empty}</p>`;
+  }
+
   function renderNextGigs() {
-    const box = $("#next-gigs");
     const arr = Object.values(gigs).filter((g) => g.status !== "caiu" && (!isKey(g.data) || g.data >= todayKey)).sort(byGigDate);
-    if (!arr.length) {
-      box.innerHTML = `<p class="empty">Nenhuma data ainda. Abre a ficha de alguém e toca em <b>+ Data</b> pra começar a bookar.</p>`;
-      return;
-    }
-    box.innerHTML = `<ul class="gig-ul">${arr.map((g) => gigRow(g)).join("")}</ul>`;
+    $("#next-gigs").innerHTML = gigGroup(arr, "Nenhuma data ainda. Abra a ficha de alguém e toque em Adicionar data.");
   }
 
   /* ── agenda ─────────────────────────────────────────────── */
@@ -553,58 +586,69 @@
   function renderAgenda() {
     chooseDefaultMonth();
     const { year, month } = view;
-    $("#month-label").textContent = `${MONTH_NAMES[month - 1]} ${year}`;
-
-    const undated = sortedGuests().filter((g) => !isKey(g.chegadaData));
-    $("#undated").innerHTML = undated.length
-      ? `<span class="undated-label">Sem data de chegada:</span>${undated.map((g) => `<button class="name-chip" type="button" data-guest="${esc(g.id)}" style="--c:${esc(g.cor)}">${esc(g.nome)}${g.previsao ? ` <small>${esc(g.previsao)}</small>` : ""}</button>`).join("")}`
-      : "";
+    $("#month-label").innerHTML = `${cap(MONTH_NAMES[month - 1])} <span>${year}</span>`;
 
     const first = new Date(year, month - 1, 1);
     const daysIn = new Date(year, month, 0).getDate();
     const lead = first.getDay();
-    const all = Object.values(guests);
+    const all = sortedGuests();
     const cells = [];
-    for (let i = 0; i < lead; i++) cells.push(`<div class="cal-cell is-out"></div>`);
+    for (let i = 0; i < lead; i++) cells.push(`<span class="day is-blank"></span>`);
     for (let d = 1; d <= daysIn; d++) {
       const key = dateKey(year, month, d);
       const hol = holidayOn(key);
       const here = all.filter((g) => inTown(g, key));
       const dayGigs = Object.values(gigs).filter((g) => g.data === key && g.status !== "caiu").sort(byGigDate);
-      const arrivals = all.filter((g) => g.chegadaData === key);
-      const departures = all.filter((g) => isKey(g.partidaData) && g.partidaData === key);
-      const cls = ["cal-cell"];
+      const cls = ["day"];
       if (key === todayKey) cls.push("is-today");
-      if (hol) cls.push(hol === "Carnaval" ? "is-carnaval" : "is-holiday");
-      const wd = dateFromKey(key).getDay();
-      if (wd === 5 || wd === 6) cls.push("is-weekend");
-      const marks = [
-        ...arrivals.map((g) => `<span class="cal-mark" style="--c:${esc(g.cor)}" title="${esc(g.nome)} chega">✈︎↓</span>`),
-        ...departures.map((g) => `<span class="cal-mark" style="--c:${esc(g.cor)}" title="${esc(g.nome)} vai embora">✈︎↑</span>`),
-      ].join("");
-      cells.push(`<button class="${cls.join(" ")}" type="button" data-day="${key}">
-        <span class="cal-num">${d}${marks}</span>
-        ${hol ? `<span class="cal-hol">${esc(hol)}</span>` : ""}
-        <span class="cal-gigs">${dayGigs.map((g) => {
-          const who = guests[g.guestId];
-          return `<span class="cal-gig chip-${esc(g.status)}" style="--c:${esc(who ? who.cor : "#888")}">${esc(firstName(who ? who.nome : "?"))}${g.casa ? ` · ${esc(g.casa)}` : ""}</span>`;
-        }).join("")}</span>
-        <span class="cal-stays">${here.map((g) => `<i class="${g.confirmado ? "" : "is-prev"}" style="--c:${esc(g.cor)}" title="${esc(g.nome)} no Rio${g.confirmado ? "" : " (previsto)"}"></i>`).join("")}</span>
+      if (hol) cls.push("is-holiday");
+      const events = dayGigs.map((x) => {
+        const who = guests[x.guestId];
+        return `<span class="ev${isClosed(x) ? "" : " is-open"}" style="--c:${esc(who ? who.cor : "#8e8e93")}"><i></i><b>${esc(firstName(who ? who.nome : "?"))}${x.casa ? ` · ${esc(x.casa)}` : ""}</b></span>`;
+      }).join("");
+      const stays = here.map((g) => {
+        const c = [g.confirmado ? "" : "is-prev", g.chegadaData === key ? "is-start" : "", stayEnd(g) === key ? "is-end" : ""].filter(Boolean).join(" ");
+        return `<i class="${c}" style="--c:${esc(g.cor)}"></i>`;
+      }).join("");
+      cells.push(`<button class="${cls.join(" ")}" type="button" data-day="${key}" aria-label="${d} de ${MONTH_NAMES[month - 1]}${hol ? `, ${hol}` : ""}">
+        <span class="day-num">${d}</span>
+        <span class="day-events">${events}</span>
+        <span class="day-stays">${stays}</span>
       </button>`);
     }
-    while (cells.length % 7) cells.push(`<div class="cal-cell is-out"></div>`);
+    while (cells.length % 7) cells.push(`<span class="day is-blank"></span>`);
     $("#cal-grid").innerHTML = cells.join("");
+
+    // feriados do mês numa linha só ("6–9 Carnaval · 10 Cinzas")
+    const runs = [];
+    for (let d = 1; d <= daysIn; d++) {
+      const name = holidayOn(dateKey(year, month, d));
+      if (!name) continue;
+      const last = runs[runs.length - 1];
+      if (last && last.name === name && last.to === d - 1) last.to = d;
+      else runs.push({ name, from: d, to: d });
+    }
+    $("#cal-holidays").textContent = runs.length
+      ? runs.map((r) => `${r.from}${r.to > r.from ? `–${r.to}` : ""} ${r.name}`).join(" · ")
+      : "";
 
     const monthStart = dateKey(year, month, 1), monthEnd = dateKey(year, month, daysIn);
     const visiting = all.filter((g) => isKey(g.chegadaData) && g.chegadaData <= monthEnd && stayEnd(g) >= monthStart);
     $("#cal-legend").innerHTML = visiting.length
-      ? visiting.map((g) => `<button class="legend-item${g.confirmado ? "" : " is-prev"}" type="button" data-guest="${esc(g.id)}" style="--c:${esc(g.cor)}"><i></i>${esc(g.nome)} <small>${shortBr(g.chegadaData)}${isKey(g.partidaData) ? ` → ${shortBr(g.partidaData)}` : ""}${g.confirmado ? "" : " · previsto"}</small></button>`).join("")
-      : `<span class="legend-empty">Ninguém no Rio neste mês (ainda).</span>`;
+      ? visiting.map((g) => `<li><button class="cell cell-compact" type="button" data-guest="${esc(g.id)}">
+          <span class="legend-line${g.confirmado ? "" : " is-prev"}" style="--c:${esc(g.cor)}"></span>
+          <span class="cell-main"><span class="cell-title">${esc(g.nome)}</span></span>
+          <span class="cell-value">${esc(stayText(g))}</span>
+          ${CHEV}
+        </button></li>`).join("")
+      : `<li class="cell cell-empty">Ninguém no Rio neste mês, por enquanto.</li>`;
 
+    const undated = all.filter((g) => !isKey(g.chegadaData));
+    $("#undated").textContent = undated.length ? `Sem data de chegada: ${undated.map((g) => g.nome).join(", ")}.` : "";
+
+    $("#month-gigs-title").textContent = `Datas em ${MONTH_NAMES[month - 1]}`;
     const mg = Object.values(gigs).filter((g) => isKey(g.data) && g.data >= monthStart && g.data <= monthEnd).sort(byGigDate);
-    $("#month-gigs").innerHTML = mg.length
-      ? `<ul class="gig-ul">${mg.map((g) => gigRow(g)).join("")}</ul>`
-      : `<p class="empty">Nenhuma data marcada em ${MONTH_NAMES[month - 1]}. Toca num dia pra marcar.</p>`;
+    $("#month-gigs").innerHTML = gigGroup(mg, `Nada marcado em ${MONTH_NAMES[month - 1]}. Toque num dia pra marcar.`);
   }
 
   /* ── ficha ──────────────────────────────────────────────── */
@@ -617,11 +661,11 @@
       if (input.type === "checkbox") input.checked = !!guests[id][input.dataset.f];
       else input.value = guests[id][input.dataset.f] || "";
     });
+    $("#back-label").textContent = currentTab === "agenda" ? "Agenda" : "Chegadas";
     renderGuestPanel();
     panel.hidden = false;
     $("#backdrop").hidden = false;
     panel.scrollTop = 0;
-    panel.querySelector(".panel-body").scrollTop = 0;
     document.body.classList.add("panel-open");
   }
 
@@ -645,31 +689,31 @@
       const v = g[input.dataset.f] || "";
       if (input.value !== String(v)) input.value = v;
     });
-    $("#gp-head").style.setProperty("--c", g.cor || COLORS[0]);
-    $("#gp-flag").textContent = flagOf(g.origem);
+    const av = $("#gp-avatar");
+    av.style.setProperty("--c", g.cor || COLORS[0]);
+    av.textContent = initials(g.nome);
     const st = guestStatus(g);
-    $("#gp-status").className = `gp-status st-${st.code}`;
-    $("#gp-status").innerHTML = `<i class="st-dot"></i>${esc(st.label)} <small>${esc(st.sub)}</small>`;
+    const flag = flagOf(g.origem);
+    $("#gp-status").innerHTML = `<span class="status st-${st.code}">${esc(st.label)}</span>${st.sub ? ` · ${esc(st.sub)}` : ""}<br>${flag ? `${flag} ` : ""}${esc(stayText(g))}`;
     $("#gp-wa").disabled = !waDigits(g.whatsapp);
     $("#gp-ig").disabled = !igHandle(g.instagram);
 
     const gs = gigsOf(g.id);
     const fech = gs.filter(isClosed).length;
-    $("#gp-gig-count").textContent = gs.length ? `${fech}/${gs.length} fechada${fech === 1 ? "" : "s"}` : "";
-    $("#gp-gigs").innerHTML = gs.length
-      ? gs.map((x) => gigRow(x, { hideGuest: true })).join("")
-      : `<li class="empty">Nenhuma data ainda.</li>`;
+    $("#gp-gig-count").textContent = gs.length ? `${fech} de ${gs.length} fechada${fech === 1 ? "" : "s"}` : "";
+    $("#gp-gigs").innerHTML = gs.map((x) => gigCell(x, { hideGuest: true })).join("");
 
     const ck = g.checklist || [];
     const done = ck.filter((c) => c.feito).length;
-    $("#gp-check-count").textContent = ck.length ? `${done}/${ck.length}` : "";
-    $("#gp-check-bar").firstElementChild.style.width = ck.length ? `${Math.round((done / ck.length) * 100)}%` : "0";
+    $("#gp-check-count").textContent = ck.length ? `${done} de ${ck.length}` : "";
     $("#gp-check").innerHTML = ck.length
-      ? ck.map((c) => `<li class="${c.feito ? "is-done" : ""}">
-          <button class="ck-toggle" type="button" data-ck="${esc(c.id)}" aria-pressed="${c.feito ? "true" : "false"}"><i></i><span>${esc(c.t)}</span></button>
-          <button class="ck-del" type="button" data-ck-del="${esc(c.id)}" aria-label="Tirar item">×</button>
+      ? ck.map((c) => `<li class="ck-row${c.feito ? " is-done" : ""}">
+          <button class="ck" type="button" data-ck="${esc(c.id)}" aria-pressed="${c.feito ? "true" : "false"}"><i class="ck-circle"></i><span>${esc(c.t)}</span></button>
+          <button class="ck-del" type="button" data-ck-del="${esc(c.id)}" aria-label="Tirar ${esc(c.t)}">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
         </li>`).join("")
-      : `<li class="empty"><button class="link-btn" type="button" id="ck-template">+ usar checklist padrão</button></li>`;
+      : `<li><button id="ck-template" class="row row-action" type="button">Usar checklist padrão</button></li>`;
   }
 
   function guestDoc(g) {
@@ -696,8 +740,8 @@
     const g = guests[id];
     if (!g) return;
     const gs = gigsOf(id);
-    const extra = gs.length ? ` e as ${gs.length} data(s) dele(s)` : "";
-    if (!confirm(`Tirar ${g.nome} da lista${extra}?`)) return;
+    const extra = gs.length ? ` e as ${gs.length} data(s)` : "";
+    if (!confirm(`Tirar ${g.nome}${extra} da lista?`)) return;
     const changes = { guests: { [id]: SEED_GUESTS[id] ? { deleted: true } : null }, gigs: {} };
     gs.forEach((x) => { changes.gigs[x.id] = isSeedGig(x.id) ? { deleted: true } : null; });
     closeGuest();
@@ -757,14 +801,21 @@
     input.focus();
   });
 
+  /* ── novo hóspede ──────────────────────────────────────── */
+  const newModal = $("#new-modal");
+  $("#new-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const input = $("#ng-nome");
+    const nome = input.value.trim();
+    if (!nome) { input.focus(); return; }
+    input.value = "";
+    closeModal(newModal);
+    createGuest(nome);
+  });
+
   /* ── data (gig) ─────────────────────────────────────────── */
   const gigModal = $("#gig-modal");
-  let gigStatus = "sondando";
-
-  function renderGigStatus() {
-    $("#gg-status").innerHTML = GIG_STATUS.map((s) =>
-      `<button type="button" class="seg-btn chip-${s.id}${s.id === gigStatus ? " is-on" : ""}" data-status="${s.id}" role="radio" aria-checked="${s.id === gigStatus}">${s.nome}</button>`).join("");
-  }
+  $("#gg-status").innerHTML = GIG_STATUS.map((s) => `<option value="${s.id}">${s.nome}</option>`).join("");
 
   function openGig(id, preset = {}) {
     const gig = id ? gigs[id] : null;
@@ -773,6 +824,7 @@
     sel.innerHTML = sortedGuests().map((g) => `<option value="${esc(g.id)}">${esc(g.nome)}</option>`).join("");
     const src = gig || { guestId: preset.guestId || (sortedGuests()[0] || {}).id, data: preset.data || "", status: "sondando" };
     sel.value = src.guestId || "";
+    $("#gg-status").value = src.status || "sondando";
     $("#gg-data").value = src.data || "";
     $("#gg-hora").value = src.hora || "";
     $("#gg-casa").value = src.casa || "";
@@ -781,17 +833,15 @@
     $("#gg-contato").value = src.contato || "";
     $("#gg-tel").value = src.telefone || "";
     $("#gg-obs").value = src.obs || "";
-    gigStatus = src.status || "sondando";
-    renderGigStatus();
     $("#gig-title").textContent = gig ? "Data" : "Nova data";
     $("#gg-delete").hidden = !gig;
     openModal(gigModal);
-    if (!gig) setTimeout(() => (src.data ? $("#gg-casa") : $("#gg-data")).focus(), 60);
   }
 
   function readGigForm() {
     return {
       guestId: $("#gg-guest").value,
+      status: $("#gg-status").value,
       data: $("#gg-data").value,
       hora: $("#gg-hora").value,
       casa: $("#gg-casa").value.trim(),
@@ -800,14 +850,13 @@
       contato: $("#gg-contato").value.trim(),
       telefone: $("#gg-tel").value.trim(),
       obs: $("#gg-obs").value.trim(),
-      status: gigStatus,
     };
   }
 
   function saveGig(closeAfter = true) {
     const data = readGigForm();
-    if (!data.guestId) { showToast("Escolhe quem toca."); return null; }
-    if (!data.data && !data.casa) { showToast("Põe pelo menos o dia ou a casa."); return null; }
+    if (!data.guestId) { showToast("Escolha quem toca."); return null; }
+    if (!data.data && !data.casa) { showToast("Ponha pelo menos o dia ou a casa."); return null; }
     const id = activeGigId || uid("d");
     const { id: _drop, ...prev } = activeGigId ? gigs[activeGigId] : {};
     write({ gigs: { [id]: { ...prev, ...data, atualizado: Date.now() } } });
@@ -819,12 +868,6 @@
     return id;
   }
 
-  $("#gg-status").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-status]");
-    if (!b) return;
-    gigStatus = b.dataset.status;
-    renderGigStatus();
-  });
   $("#gg-save").addEventListener("click", () => saveGig(true));
   $("#gg-delete").addEventListener("click", () => {
     if (!activeGigId || !confirm("Apagar esta data?")) return;
@@ -842,10 +885,13 @@
   });
 
   /* ── mensagens prontas ─────────────────────────────────── */
+  // quem assina: o que foi gravado, ou Beno enquanto ninguém mudou
+  const hostName = () => String(config.anfitriao != null ? config.anfitriao : "Beno").trim();
+
   function welcomeText(g) {
     const sign = hostName();
-    const lines = [`Hey ${firstName(g.nome)}! 🌴`, "So happy to host you in Rio de Janeiro.", ""];
     const around = g.confirmado ? "" : "around ";
+    const lines = [`Hey ${firstName(g.nome)}! 🌴`, "So happy to host you in Rio de Janeiro.", ""];
     if (isKey(g.chegadaData)) {
       lines.push(`✈️ Arrival: ${around}${longEn(g.chegadaData)}${g.chegadaHora ? ` · ${g.chegadaHora}` : ""}${g.chegadaVoo ? ` · ${g.chegadaVoo}` : ""}`);
     }
@@ -891,9 +937,6 @@
     return lines.join("\n");
   }
 
-  // quem assina: o que foi gravado, ou Beno enquanto ninguém mudou
-  const hostName = () => String(config.anfitriao != null ? config.anfitriao : "Beno").trim();
-
   const msgModal = $("#msg-modal");
   function openMsg(kind, guestId, extra = {}) {
     const g = guests[guestId];
@@ -902,14 +945,14 @@
     $("#msg-sign").value = hostName();
     fillMsg();
     if (kind === "welcome") {
-      $("#msg-title").textContent = `Boas-vindas · ${g.nome}`;
+      $("#msg-title").textContent = "Boas-vindas";
       $("#msg-hint").textContent = waDigits(g.whatsapp)
-        ? "Em inglês, com chegada, onde fica e as datas fechadas. Dá pra mexer no texto antes de mandar."
-        : "Em inglês, com chegada, onde fica e as datas fechadas. Sem WhatsApp na ficha: o WhatsApp abre pra você escolher a conversa.";
+        ? `Em inglês, com chegada, onde fica e as datas fechadas. Vai pro WhatsApp de ${firstName(g.nome)}.`
+        : "Em inglês, com chegada, onde fica e as datas fechadas. Sem WhatsApp na ficha, o WhatsApp abre pra você escolher a conversa.";
     } else {
-      $("#msg-title").textContent = `Oferecer ${g.nome}`;
+      $("#msg-title").textContent = "Oferecer";
       $("#msg-hint").textContent = waDigits(extra.phone)
-        ? "Pra casa desta data. Dá pra mexer no texto antes de mandar."
+        ? "Vai pro WhatsApp da casa desta data."
         : "Pra mandar pras casas e festas. O WhatsApp abre pra você escolher a conversa. A bio e o link vêm da ficha.";
     }
     openModal(msgModal);
@@ -941,7 +984,7 @@
       ta.select();
       document.execCommand("copy");
     }
-    showToast("Copiado.");
+    showToast("Copiado");
   });
 
   /* ── dia da agenda ─────────────────────────────────────── */
@@ -955,26 +998,27 @@
     const key = activeDayKey;
     if (!key) return;
     const dt = dateFromKey(key);
-    $("#day-title").textContent = `${WEEKDAY_SHORT[dt.getDay()]}, ${dt.getDate()} de ${MONTH_NAMES[dt.getMonth()]}`;
-    const hol = holidayOn(key);
-    $("#day-sub").textContent = hol || "";
-    const all = Object.values(guests);
-    const here = all.filter((g) => inTown(g, key));
+    $("#day-title").textContent = `${cap(WEEKDAY_SHORT[dt.getDay()])}, ${dt.getDate()} de ${MONTH_NAMES[dt.getMonth()]}`;
+    $("#day-sub").textContent = holidayOn(key);
+    const here = sortedGuests().filter((g) => inTown(g, key));
     const dayGigs = Object.values(gigs).filter((g) => g.data === key).sort(byGigDate);
     const parts = [];
-    if (here.length) {
-      parts.push(`<h3 class="sub-title">No Rio</h3><div class="day-guests">${here.map((g) => {
-        let note = "";
+    parts.push(`<h3 class="section-header">No Rio</h3>`);
+    parts.push(here.length
+      ? `<ul class="group list">${here.map((g) => {
+        let note = `dia ${daysBetween(g.chegadaData, key) + 1}`;
         if (g.chegadaData === key) note = `chega${g.chegadaHora ? ` às ${g.chegadaHora}` : ""}`;
         else if (g.partidaData === key) note = `vai embora${g.partidaHora ? ` às ${g.partidaHora}` : ""}`;
-        else note = `dia ${daysBetween(g.chegadaData, key) + 1}`;
-        return `<button class="name-chip" type="button" data-guest="${esc(g.id)}" style="--c:${esc(g.cor)}">${esc(g.nome)} <small>${esc(note)}</small></button>`;
-      }).join("")}</div>`);
-    }
-    parts.push(`<h3 class="sub-title">Datas</h3>`);
-    parts.push(dayGigs.length
-      ? `<ul class="gig-ul">${dayGigs.map((g) => gigRow(g)).join("")}</ul>`
-      : `<p class="empty">Nada marcado neste dia.</p>`);
+        if (!g.confirmado) note += " (previsto)";
+        return `<li><button class="cell cell-compact" type="button" data-guest="${esc(g.id)}">
+          ${avatar(g, "avatar-small")}
+          <span class="cell-main"><span class="cell-title">${esc(g.nome)}</span></span>
+          <span class="cell-value">${esc(note)}</span>${CHEV}
+        </button></li>`;
+      }).join("")}</ul>`
+      : `<p class="section-footer section-footer-top">Ninguém de fora no Rio neste dia.</p>`);
+    parts.push(`<h3 class="section-header">Datas</h3>`);
+    parts.push(gigGroup(dayGigs, "Nada marcado neste dia."));
     $("#day-body").innerHTML = parts.join("");
     $("#day-add").dataset.guest = here.length ? here[0].id : "";
   }
@@ -984,48 +1028,69 @@
     if (b.dataset.gig) { closeModal(dayModal); openGig(b.dataset.gig); }
     else if (b.dataset.guest && b.id !== "day-add") { closeModal(dayModal); openGuest(b.dataset.guest); }
     else if (b.id === "day-add") {
+      const key = activeDayKey;
       closeModal(dayModal);
-      openGig(null, { data: activeDayKey, guestId: b.dataset.guest || undefined });
+      openGig(null, { data: key, guestId: b.dataset.guest || undefined });
     }
   });
 
-  /* ── modais ────────────────────────────────────────────── */
+  /* ── folhas (modais) ───────────────────────────────────── */
   function openModal(m) {
     m.hidden = false;
     document.body.classList.add("modal-open");
+    const card = m.querySelector(".sheet-card");
+    if (card) card.scrollTop = 0;
   }
   function closeModal(m) {
     m.hidden = true;
     if (m === msgModal) msgState = null;
     if (m === dayModal) activeDayKey = null;
-    if (!document.querySelector(".modal:not([hidden])")) document.body.classList.remove("modal-open");
+    if (!document.querySelector(".sheet:not([hidden])")) document.body.classList.remove("modal-open");
   }
-  document.querySelectorAll(".modal").forEach((m) => {
+  document.querySelectorAll(".sheet").forEach((m) => {
     m.addEventListener("click", (e) => {
       if (e.target === m || e.target.closest("[data-modal-close]")) closeModal(m);
     });
   });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    const open = [...document.querySelectorAll(".modal:not([hidden])")].pop();
+    const open = [...document.querySelectorAll(".sheet:not([hidden])")].pop();
     if (open) closeModal(open);
     else if (!panel.hidden) closeGuest();
   });
   $("#backdrop").addEventListener("click", closeGuest);
 
   /* ── abas e navegação ──────────────────────────────────── */
+  const TAB_TITLES = { chegadas: "Chegadas", agenda: "Agenda" };
   function setTab(tab) {
     currentTab = tab === "agenda" ? "agenda" : "chegadas";
-    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("is-on", b.dataset.tab === currentTab));
+    document.querySelectorAll(".tabbar-btn").forEach((b) => {
+      const on = b.dataset.tab === currentTab;
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
     $("#view-chegadas").hidden = currentTab !== "chegadas";
     $("#view-agenda").hidden = currentTab !== "agenda";
+    $("#big-title").textContent = TAB_TITLES[currentTab];
+    $("#small-title").textContent = TAB_TITLES[currentTab];
+    $("#add-btn").setAttribute("aria-label", currentTab === "agenda" ? "Nova data" : "Receber alguém");
     try { history.replaceState(null, "", currentTab === "agenda" ? "#agenda" : location.pathname + location.search); } catch (err) {}
+    window.scrollTo(0, 0);
   }
-  document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+  document.querySelectorAll(".tabbar-btn").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+
+  $("#add-btn").addEventListener("click", () => {
+    if (currentTab === "agenda") {
+      openGig(null, {});
+    } else {
+      openModal(newModal);
+      setTimeout(() => $("#ng-nome").focus(), 60);
+    }
+  });
 
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button");
-    if (!b || panel.contains(b) || b.closest(".modal")) return;
+    if (!b || panel.contains(b) || b.closest(".sheet")) return;
     if (b.dataset.guest) openGuest(b.dataset.guest);
     else if (b.dataset.gig) openGig(b.dataset.gig);
     else if (b.dataset.day) openDay(b.dataset.day);
@@ -1048,14 +1113,11 @@
     renderAgenda();
   }
 
-  $("#add-guest").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const input = $("#ag-nome");
-    const nome = input.value.trim();
-    if (!nome) { input.focus(); return; }
-    input.value = "";
-    createGuest(nome);
-  });
+  /* título grande que encolhe ao rolar, como no iPhone */
+  const top = $("#top");
+  const onScroll = () => top.classList.toggle("is-scrolled", window.scrollY > 36);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  panel.addEventListener("scroll", () => panel.classList.toggle("is-scrolled", panel.scrollTop > 8), { passive: true });
 
   /* ── render geral ──────────────────────────────────────── */
   function renderAll() {
@@ -1072,7 +1134,7 @@
     dot.title = cloudReady ? "Sincronizado" : "Só neste aparelho";
   }
 
-  /* relógio do Rio, como no painel do aeroporto; vira o dia sozinho */
+  /* relógio do Rio; vira o dia sozinho */
   function tick() {
     const now = new Date();
     try {
@@ -1088,36 +1150,13 @@
     }
   }
 
-  /* título em letreiro de aeroporto: as letras giram até parar */
-  function flapTitle() {
-    const word = "CHEGADAS";
-    const box = $("#flap-title");
-    box.innerHTML = [...word].map(() => `<span class="flap"><b></b></span>`).join("");
-    const tiles = [...box.querySelectorAll(".flap b")];
-    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) { tiles.forEach((t, i) => { t.textContent = word[i]; }); return; }
-    const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    tiles.forEach((t, i) => {
-      let n = 6 + i * 2;
-      const spin = () => {
-        if (n-- <= 0) { t.textContent = word[i]; t.parentElement.classList.add("is-set"); return; }
-        t.textContent = ABC[Math.floor(Math.random() * ABC.length)];
-        t.parentElement.classList.remove("flip");
-        void t.offsetWidth;
-        t.parentElement.classList.add("flip");
-        setTimeout(spin, 55);
-      };
-      setTimeout(spin, 80 + i * 40);
-    });
-  }
-
   let toastTimer = null;
   function showToast(msg) {
     const el = $("#toast");
     el.textContent = msg;
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (el.hidden = true), 3200);
+    toastTimer = setTimeout(() => (el.hidden = true), 2600);
   }
 
   /* ── login e início ────────────────────────────────────── */
@@ -1130,7 +1169,6 @@
     $("#countries").innerHTML = COUNTRY_LIST.map((c) => `<option value="${esc(c)}"></option>`).join("");
     loadLocal();
     rebuild();
-    flapTitle();
     tick();
     setInterval(tick, 20000);
     renderSync();

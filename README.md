@@ -572,47 +572,47 @@ clap, acento). Resolução interna ~1,2 Mpx. Ajustes no aparelho
 App pra receber a galera de fora que vem tocar no Rio e ajudar a bookar.
 Abre em `chegadas.html` (senha: `chegadas`, em `APP_PASSWORD` no topo de
 `js/chegadas.js` — trava visitante casual, não é segurança de verdade).
-Visual de painel de aeroporto (letreiro de palhetas, preto e âmbar, relógio
-do Rio).
+Visual minimalista no jeito dos apps do iPhone: fonte do sistema, título
+grande, listas agrupadas, abas embaixo, folhas que sobem e modo escuro
+automático.
 
-- **Chegadas** — o quadro com quem vem: dia que chega e que vai, de onde
-  (com bandeira), quantas datas fechadas/em conversa e o checklist. Status
-  como no aeroporto: *A confirmar* (sem data ainda, mostra a previsão),
-  *Previsto* (tem data, mas ainda sem passagem — o dia aparece com ~),
-  *Confirmado* (chega em X dias; marque "datas confirmadas" na ficha),
-  *Chega hoje*, *No Rio* (dia X de Y) e *Partiu*. Embaixo, **+ Receber** cria uma ficha nova e a lista das
+- **Chegadas** — quem vem, com o período (com ~ enquanto não está
+  confirmado), de onde, quantas pessoas e as datas fechadas/em conversa.
+  Status: *A confirmar* (sem data), *Previsto* (tem data, sem passagem),
+  *Confirmado* (chave "Datas confirmadas" na ficha), *Chega hoje*, *No Rio*
+  (dia X de Y) e *Partiu*. O **+** no alto recebe alguém novo. Embaixo, as
   próximas datas de todo mundo.
-- **Ficha** (toca no nome) — viagem (país, cidade, previsão, pessoas,
-  chegada e partida com dia/hora/voo, onde fica, transfer), **datas no Rio**
-  (casa/festa, bairro, cachê, contato e status: sondando → proposta →
-  fechado → tocou, ou caiu), **checklist** (passagem, hospedagem, transfer,
-  press kit, rider, divulgação, pagamentos…; dá pra tirar e pôr itens),
-  contato (WhatsApp, Instagram, e-mail, link pra ouvir, bio) e notas. Tudo
-  grava sozinho ao sair do campo.
-- **Mensagens prontas** — *Boas-vindas (EN)* pra pessoa, com chegada, onde
-  fica e as datas fechadas; *Oferecer pras casas* (PT) com período, bio,
-  link e Instagram — também sai de cada data, já com o WhatsApp da casa. O
-  texto abre editável, com "Abrir no WhatsApp" e "Copiar"; o nome que assina
-  fica guardado.
-- **Agenda** — mês a mês: uma barrinha colorida por pessoa nos dias em que
-  ela está no Rio, ✈︎↓/✈︎↑ na chegada e na partida, as datas de cada um
-  (tracejada enquanto não fecha; a barrinha da estadia também fica
-  tracejada enquanto é só previsão) e os feriados do Rio, com o **Carnaval**
-  em destaque. Toca num dia pra ver quem está aqui e marcar uma data nele.
-  Quem ainda não tem data aparece numa faixa acima do calendário.
+- **Ficha** (toca no nome) — viagem (país, cidade, pessoas, previsão,
+  chegada e partida com dia/hora/voo), estadia (onde fica, transfer),
+  **datas no Rio** (casa/festa, bairro, cachê, contato e status: sondando →
+  proposta → fechado → tocou, ou caiu), **checklist** no jeito do Lembretes,
+  contato (WhatsApp, Instagram, e-mail, link), bio e notas. Tudo grava
+  sozinho ao sair do campo.
+- **Mensagens prontas** — *Boas-vindas* (em inglês, pra pessoa, com
+  chegada, onde fica e as datas fechadas) e *Oferecer* (em português, pras
+  casas, com período, bio, link e Instagram — também sai de cada data, já
+  com o WhatsApp da casa). O texto abre editável, com "Abrir no WhatsApp" e
+  "Copiar"; assina "Beno" até alguém trocar.
+- **Agenda** — mês a mês, no jeito do Calendário: uma linha colorida por
+  pessoa nos dias em que ela está no Rio (tracejada enquanto é previsão),
+  um ponto em cada data (vazado enquanto não fecha), hoje em vermelho e os
+  feriados do mês numa linha embaixo (Carnaval incluído). No computador os
+  nomes aparecem dentro do dia. Toca num dia pra ver quem está aqui e
+  marcar uma data nele. O **+** marca uma data nova.
 
 Primeiras fichas (`SEED_GUESTS` e `SEED_GIGS` no `js/chegadas.js`), com o
-que foi combinado no WhatsApp em 25/11/2026: **Pitaya Sound System** (Guido,
-~28/01 → ~21/02), **Juuuupi** (Zoja e Mila, da Eslovênia, vindo da Bahia,
-~19/02 → ~27/02, ficam lá em casa; gig dia 20/02 em conversa) e **Antônio
-Castro** (Portugal, jan/fev 2027, sem data ainda). Telefones não vão no
-código (o site é público): ficam só na ficha, que grava no Firebase.
+que foi combinado no WhatsApp: **Antônio Castro** (C4STRO, Portugal,
+~30/12 → ~17/01; ainda sem gig, pediu contatos no Rio; Arquivo/Vicky em
+conversa), **Pitaya Sound System** (Guido, ~28/01 → ~21/02) e **Juuuupi**
+(Zoja e Mila, da Eslovênia, vindo da Bahia, ~19/02 → ~27/02, ficam lá em
+casa; gig dia 20/02 em conversa). Telefones não vão no código (o site é
+público): ficam só na ficha, que grava no Firebase.
 
 Sincroniza pelo mesmo projeto Firebase **sem mexer nas regras**: os
 registros moram na coleção `pato_settings` (já liberada) com ids
 `ch__guests__…`, `ch__gigs__…` e `ch__config__geral`. Sem nuvem, segue
-salvando no aparelho e sobe o pendente quando conectar (a bolinha no topo
-fica verde quando está sincronizado). Ícones:
-`python3 tools/make_chegadas_icons.py`. Ao mexer em `js/chegadas.js`/
+salvando no aparelho e sobe o pendente quando conectar (o pontinho ao lado
+do relógio fica verde quando está sincronizado). Ícones:
+`node tools/make_chegadas_icons.mjs`. Ao mexer em `js/chegadas.js`/
 `css/chegadas.css`, suba o `?v=` do `chegadas.html` e, junto, o
 `data-build` do `<html>` e o `BUILD` no topo do JS (os três iguais).
