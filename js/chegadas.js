@@ -15,7 +15,7 @@
   /* BUILD tem que ser igual ao data-build do chegadas.html: suba os dois
      juntos com o ?v=. Se o HTML velho carregar o JS novo (cache),
      recarrega uma vez em vez de travar. */
-  const BUILD = "2";
+  const BUILD = "3";
   if (document.documentElement.dataset.build !== BUILD) {
     const tried = (() => { try { return sessionStorage.getItem("ch_build_reload") === BUILD; } catch (err) { return false; } })();
     if (!tried) {
@@ -88,7 +88,7 @@
      "previstas" até marcar "datas confirmadas" na ficha. */
   const SEED_GUESTS = {
     jupi: {
-      nome: "Jupi", quem: "Zoja e Mila · coletivo Jupi", origem: "Eslovênia", pessoas: "2",
+      nome: "Juuuupi", quem: "Zoja e Mila · coletivo Juuuupi", origem: "Eslovênia", pessoas: "2",
       previsao: "última semana de fev, ~19 a 27/02",
       chegadaData: "2027-02-19", partidaData: "2027-02-27",
       hospedagem: "my place (lá em casa)",

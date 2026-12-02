@@ -603,7 +603,7 @@ do Rio).
 
 Primeiras fichas (`SEED_GUESTS` e `SEED_GIGS` no `js/chegadas.js`), com o
 que foi combinado no WhatsApp em 25/11/2026: **Pitaya Sound System** (Guido,
-~28/01 → ~21/02), **Jupi** (Zoja e Mila, da Eslovênia, vindo da Bahia,
+~28/01 → ~21/02), **Juuuupi** (Zoja e Mila, da Eslovênia, vindo da Bahia,
 ~19/02 → ~27/02, ficam lá em casa; gig dia 20/02 em conversa) e **Antônio
 Castro** (Portugal, jan/fev 2027, sem data ainda). Telefones não vão no
 código (o site é público): ficam só na ficha, que grava no Firebase.
