@@ -15,7 +15,7 @@
   /* BUILD tem que ser igual ao data-build do chegadas.html: suba os dois
      juntos com o ?v=. Se o HTML velho carregar o JS novo (cache),
      recarrega uma vez em vez de travar. */
-  const BUILD = "1";
+  const BUILD = "2";
   if (document.documentElement.dataset.build !== BUILD) {
     const tried = (() => { try { return sessionStorage.getItem("ch_build_reload") === BUILD; } catch (err) { return false; } })();
     if (!tried) {
@@ -79,19 +79,44 @@
     nome: "", quem: "", origem: "", cidade: "", previsao: "", pessoas: "",
     chegadaData: "", chegadaHora: "", chegadaVoo: "",
     partidaData: "", partidaHora: "", partidaVoo: "",
-    hospedagem: "", transfer: "",
+    confirmado: false, hospedagem: "", transfer: "",
     whatsapp: "", instagram: "", email: "", link: "", bio: "", notas: "",
   };
 
-  /* Quem já vem no app: as primeiras chegadas (jan/fev 2027). */
+  /* Quem já vem no app: as primeiras chegadas (jan/fev 2027). Datas
+     combinadas no WhatsApp em 25/11/2026, ainda sem passagem: ficam
+     "previstas" até marcar "datas confirmadas" na ficha. */
   const SEED_GUESTS = {
-    jupi: { nome: "Jupi", quem: "uma pessoa do coletivo Jupi", origem: "Eslovênia", previsao: "jan/fev 2027", pessoas: "1", cor: COLORS[0], ordem: 1 },
-    pitai: { nome: "Pitai Sound System", quem: "sound system", origem: "", previsao: "jan/fev 2027", cor: COLORS[1], ordem: 2 },
+    jupi: {
+      nome: "Jupi", quem: "Zoja e Mila · coletivo Jupi", origem: "Eslovênia", pessoas: "2",
+      previsao: "última semana de fev, ~19 a 27/02",
+      chegadaData: "2027-02-19", partidaData: "2027-02-27",
+      hospedagem: "my place (lá em casa)",
+      notas: "Vêm da Bahia — passagem pro Rio ainda não comprada.\n25/11 · Zoja: ainda vão comprar a passagem da Bahia pro Rio; devem vir na última semana de fevereiro, por volta de 19 a 27.\n25/11 · perguntei no grupo (JUUUUUPI + Brasil) se dá pra marcar uma gig dia 20/02.\nMila agradeceu o convite pra ficar lá em casa.",
+      feitos: ["c3"], cor: COLORS[0], ordem: 1,
+    },
+    pitai: {
+      nome: "Pitaya Sound System", quem: "Guido e a galera", origem: "",
+      previsao: "28/01 → 21/02, mais ou menos",
+      chegadaData: "2027-01-28", partidaData: "2027-02-21",
+      notas: "25/11 · Guido: \"28/01 → 21/02, kind of\" (datas aproximadas).",
+      cor: COLORS[1], ordem: 2,
+    },
     antonio: { nome: "Antônio Castro", quem: "amigo de Portugal", origem: "Portugal", previsao: "jan/fev 2027", pessoas: "1", cor: COLORS[2], ordem: 3 },
   };
-  Object.entries(SEED_GUESTS).forEach(([id, g]) => {
-    SEED_GUESTS[id] = { ...GUEST_FIELDS, checklist: makeChecklist(), ...g };
+  Object.entries(SEED_GUESTS).forEach(([id, { feitos = [], ...g }]) => {
+    const checklist = makeChecklist().map((c) => ({ ...c, feito: feitos.includes(c.id) }));
+    SEED_GUESTS[id] = { ...GUEST_FIELDS, checklist, ...g };
   });
+
+  /* datas que já estão em conversa */
+  const SEED_GIGS = {
+    "jupi-20fev": {
+      guestId: "jupi", data: "2027-02-20", status: "sondando",
+      obs: "25/11 · perguntei no grupo se dá pra marcar uma gig nesse dia.",
+    },
+  };
+  const isSeedGig = (id) => Object.prototype.hasOwnProperty.call(SEED_GIGS, id);
 
   /* bandeira pelo nome do país (sem acento, minúsculo) */
   const FLAGS = {
@@ -142,10 +167,13 @@
     });
     Object.entries(gs).forEach(([id, g]) => { g.id = id; if (!Array.isArray(g.checklist)) g.checklist = []; });
     guests = gs;
-    gigs = {};
+    const gg = {};
+    Object.entries(SEED_GIGS).forEach(([id, g]) => { gg[id] = { ...g, id }; });
     Object.entries(stored.gigs).forEach(([id, g]) => {
-      if (g && !g.deleted) gigs[id] = { ...g, id };
+      if (!g || g.deleted) delete gg[id];
+      else gg[id] = { ...(gg[id] || {}), ...g, id };
     });
+    gigs = gg;
     config = stored.config.geral || {};
   }
 
@@ -421,6 +449,9 @@
       return { code: "tbc", label: "A CONFIRMAR", sub: g.previsao || "sem data" };
     }
     const until = daysBetween(todayKey, g.chegadaData);
+    if (until > 0 && !g.confirmado) {
+      return { code: "prev", label: "PREVISTO", sub: until === 1 ? "chega amanhã?" : `~${until} dias` };
+    }
     if (until > 1) return { code: "ok", label: "CONFIRMADO", sub: `chega em ${until} dias` };
     if (until === 1) return { code: "ok", label: "CONFIRMADO", sub: "chega amanhã" };
     if (until === 0) return { code: "hoje", label: "CHEGA HOJE", sub: g.chegadaHora ? `às ${g.chegadaHora}` : "hoje" };
@@ -436,7 +467,7 @@
     }
     return { code: "foi", label: "PARTIU", sub: `em ${shortBr(g.partidaData)}` };
   }
-  const STATUS_ORDER = { rio: 0, hoje: 1, ok: 2, tbc: 3, foi: 4 };
+  const STATUS_ORDER = { rio: 0, hoje: 1, ok: 2, prev: 2, tbc: 3, foi: 4 };
   function sortedGuests() {
     return Object.values(guests).sort((a, b) => {
       const sa = guestStatus(a).code, sb = guestStatus(b).code;
@@ -463,8 +494,9 @@
       const ck = g.checklist || [];
       const done = ck.filter((c) => c.feito).length;
       const dated = isKey(g.chegadaData);
-      const top = dated ? boardDate(g.chegadaData) : "— —";
-      const bot = dated ? (isKey(g.partidaData) ? `→ ${boardDate(g.partidaData)}` : "") : (g.previsao || "").toUpperCase();
+      const ap = g.confirmado ? "" : "~";
+      const top = dated ? `${ap}${boardDate(g.chegadaData)}` : "— —";
+      const bot = dated ? (isKey(g.partidaData) ? `→ ${ap}${boardDate(g.partidaData)}` : "") : (g.previsao || "").toUpperCase();
       const where = [g.cidade, g.origem].filter(Boolean).join(", ") || "de onde? preencher";
       const meta = [];
       if (fech) meta.push(`${fech} data${fech > 1 ? "s" : ""} fechada${fech > 1 ? "s" : ""}`);
@@ -557,7 +589,7 @@
           const who = guests[g.guestId];
           return `<span class="cal-gig chip-${esc(g.status)}" style="--c:${esc(who ? who.cor : "#888")}">${esc(firstName(who ? who.nome : "?"))}${g.casa ? ` · ${esc(g.casa)}` : ""}</span>`;
         }).join("")}</span>
-        <span class="cal-stays">${here.map((g) => `<i style="--c:${esc(g.cor)}" title="${esc(g.nome)} no Rio"></i>`).join("")}</span>
+        <span class="cal-stays">${here.map((g) => `<i class="${g.confirmado ? "" : "is-prev"}" style="--c:${esc(g.cor)}" title="${esc(g.nome)} no Rio${g.confirmado ? "" : " (previsto)"}"></i>`).join("")}</span>
       </button>`);
     }
     while (cells.length % 7) cells.push(`<div class="cal-cell is-out"></div>`);
@@ -566,7 +598,7 @@
     const monthStart = dateKey(year, month, 1), monthEnd = dateKey(year, month, daysIn);
     const visiting = all.filter((g) => isKey(g.chegadaData) && g.chegadaData <= monthEnd && stayEnd(g) >= monthStart);
     $("#cal-legend").innerHTML = visiting.length
-      ? visiting.map((g) => `<button class="legend-item" type="button" data-guest="${esc(g.id)}" style="--c:${esc(g.cor)}"><i></i>${esc(g.nome)} <small>${shortBr(g.chegadaData)}${isKey(g.partidaData) ? ` → ${shortBr(g.partidaData)}` : ""}</small></button>`).join("")
+      ? visiting.map((g) => `<button class="legend-item${g.confirmado ? "" : " is-prev"}" type="button" data-guest="${esc(g.id)}" style="--c:${esc(g.cor)}"><i></i>${esc(g.nome)} <small>${shortBr(g.chegadaData)}${isKey(g.partidaData) ? ` → ${shortBr(g.partidaData)}` : ""}${g.confirmado ? "" : " · previsto"}</small></button>`).join("")
       : `<span class="legend-empty">Ninguém no Rio neste mês (ainda).</span>`;
 
     const mg = Object.values(gigs).filter((g) => isKey(g.data) && g.data >= monthStart && g.data <= monthEnd).sort(byGigDate);
@@ -581,7 +613,10 @@
   function openGuest(id) {
     if (!guests[id]) return;
     activeGuestId = id;
-    panel.querySelectorAll("[data-f]").forEach((input) => { input.value = guests[id][input.dataset.f] || ""; });
+    panel.querySelectorAll("[data-f]").forEach((input) => {
+      if (input.type === "checkbox") input.checked = !!guests[id][input.dataset.f];
+      else input.value = guests[id][input.dataset.f] || "";
+    });
     renderGuestPanel();
     panel.hidden = false;
     $("#backdrop").hidden = false;
@@ -605,6 +640,7 @@
     if (!g) { if (activeGuestId) closeGuest(); return; }
     // campos que outra pessoa mudou (sem mexer no que está sendo digitado)
     panel.querySelectorAll("[data-f]").forEach((input) => {
+      if (input.type === "checkbox") { input.checked = !!g[input.dataset.f]; return; }
       if (input === document.activeElement) return;
       const v = g[input.dataset.f] || "";
       if (input.value !== String(v)) input.value = v;
@@ -663,7 +699,7 @@
     const extra = gs.length ? ` e as ${gs.length} data(s) dele(s)` : "";
     if (!confirm(`Tirar ${g.nome} da lista${extra}?`)) return;
     const changes = { guests: { [id]: SEED_GUESTS[id] ? { deleted: true } : null }, gigs: {} };
-    gs.forEach((x) => { changes.gigs[x.id] = null; });
+    gs.forEach((x) => { changes.gigs[x.id] = isSeedGig(x.id) ? { deleted: true } : null; });
     closeGuest();
     write(changes);
     showToast(`${g.nome} saiu da lista.`);
@@ -672,6 +708,7 @@
   panel.addEventListener("change", (e) => {
     const f = e.target.dataset && e.target.dataset.f;
     if (!f || !activeGuestId) return;
+    if (e.target.type === "checkbox") { saveGuest(activeGuestId, { [f]: e.target.checked }); return; }
     let v = e.target.value;
     if (typeof v === "string" && e.target.tagName !== "TEXTAREA") v = v.trim();
     if (f === "nome" && !v) { e.target.value = guests[activeGuestId].nome; return; }
@@ -791,7 +828,7 @@
   $("#gg-save").addEventListener("click", () => saveGig(true));
   $("#gg-delete").addEventListener("click", () => {
     if (!activeGigId || !confirm("Apagar esta data?")) return;
-    write({ gigs: { [activeGigId]: null } });
+    write({ gigs: { [activeGigId]: isSeedGig(activeGigId) ? { deleted: true } : null } });
     activeGigId = null;
     closeModal(gigModal);
     showToast("Data apagada.");
@@ -806,10 +843,11 @@
 
   /* ── mensagens prontas ─────────────────────────────────── */
   function welcomeText(g) {
-    const sign = (config.anfitriao || "").trim();
+    const sign = hostName();
     const lines = [`Hey ${firstName(g.nome)}! 🌴`, "So happy to host you in Rio de Janeiro.", ""];
+    const around = g.confirmado ? "" : "around ";
     if (isKey(g.chegadaData)) {
-      lines.push(`✈️ Arrival: ${longEn(g.chegadaData)}${g.chegadaHora ? ` · ${g.chegadaHora}` : ""}${g.chegadaVoo ? ` · ${g.chegadaVoo}` : ""}`);
+      lines.push(`✈️ Arrival: ${around}${longEn(g.chegadaData)}${g.chegadaHora ? ` · ${g.chegadaHora}` : ""}${g.chegadaVoo ? ` · ${g.chegadaVoo}` : ""}`);
     }
     if (g.transfer) lines.push(`🚕 From the airport: ${g.transfer}`);
     if (g.hospedagem) lines.push(`🏠 Staying at: ${g.hospedagem}`);
@@ -825,7 +863,7 @@
       lines.push("🎧 Dates: we're closing them now — I'll keep you posted here.");
     }
     if (isKey(g.partidaData)) {
-      lines.push("", `✈️ Departure: ${longEn(g.partidaData)}${g.partidaHora ? ` · ${g.partidaHora}` : ""}${g.partidaVoo ? ` · ${g.partidaVoo}` : ""}`);
+      lines.push("", `✈️ Departure: ${around}${longEn(g.partidaData)}${g.partidaHora ? ` · ${g.partidaHora}` : ""}${g.partidaVoo ? ` · ${g.partidaVoo}` : ""}`);
     }
     lines.push("", "Anything you need, just text me here. Bem-vindo! 🇧🇷");
     if (sign) lines.push(`— ${sign}`);
@@ -833,13 +871,14 @@
   }
 
   function periodBr(g) {
-    if (isKey(g.chegadaData) && isKey(g.partidaData)) return `de ${shortBr(g.chegadaData)} a ${shortBr(g.partidaData)}`;
-    if (isKey(g.chegadaData)) return `a partir de ${shortBr(g.chegadaData)}`;
+    const ap = g.confirmado ? "" : "mais ou menos ";
+    if (isKey(g.chegadaData) && isKey(g.partidaData)) return `${ap}de ${shortBr(g.chegadaData)} a ${shortBr(g.partidaData)}`;
+    if (isKey(g.chegadaData)) return `${ap}a partir de ${shortBr(g.chegadaData)}`;
     return g.previsao ? `em ${g.previsao}` : "nos próximos meses";
   }
 
   function pitchText(g, contato) {
-    const sign = (config.anfitriao || "").trim();
+    const sign = hostName();
     const origem = [g.cidade, g.origem].filter(Boolean).join(", ");
     const lines = [`Oi${contato ? `, ${firstName(contato)}` : ""}! Tudo bem?`, ""];
     lines.push(`Vou receber ${g.nome}${origem ? ` (${origem})` : ""} aqui no Rio ${periodBr(g)}.`);
@@ -852,12 +891,15 @@
     return lines.join("\n");
   }
 
+  // quem assina: o que foi gravado, ou Beno enquanto ninguém mudou
+  const hostName = () => String(config.anfitriao != null ? config.anfitriao : "Beno").trim();
+
   const msgModal = $("#msg-modal");
   function openMsg(kind, guestId, extra = {}) {
     const g = guests[guestId];
     if (!g) return;
     msgState = { kind, guestId, ...extra };
-    $("#msg-sign").value = config.anfitriao || "";
+    $("#msg-sign").value = hostName();
     fillMsg();
     if (kind === "welcome") {
       $("#msg-title").textContent = `Boas-vindas · ${g.nome}`;
@@ -880,7 +922,7 @@
   }
   $("#msg-sign").addEventListener("change", (e) => {
     const v = e.target.value.trim();
-    if (v === (config.anfitriao || "")) return;
+    if (v === hostName()) return;
     write({ config: { geral: { ...config, anfitriao: v } } });
     fillMsg();
   });

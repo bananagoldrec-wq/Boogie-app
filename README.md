@@ -578,8 +578,9 @@ do Rio).
 - **Chegadas** — o quadro com quem vem: dia que chega e que vai, de onde
   (com bandeira), quantas datas fechadas/em conversa e o checklist. Status
   como no aeroporto: *A confirmar* (sem data ainda, mostra a previsão),
-  *Confirmado* (chega em X dias), *Chega hoje*, *No Rio* (dia X de Y) e
-  *Partiu*. Embaixo, **+ Receber** cria uma ficha nova e a lista das
+  *Previsto* (tem data, mas ainda sem passagem — o dia aparece com ~),
+  *Confirmado* (chega em X dias; marque "datas confirmadas" na ficha),
+  *Chega hoje*, *No Rio* (dia X de Y) e *Partiu*. Embaixo, **+ Receber** cria uma ficha nova e a lista das
   próximas datas de todo mundo.
 - **Ficha** (toca no nome) — viagem (país, cidade, previsão, pessoas,
   chegada e partida com dia/hora/voo, onde fica, transfer), **datas no Rio**
@@ -595,13 +596,17 @@ do Rio).
   fica guardado.
 - **Agenda** — mês a mês: uma barrinha colorida por pessoa nos dias em que
   ela está no Rio, ✈︎↓/✈︎↑ na chegada e na partida, as datas de cada um
-  (tracejada enquanto não fecha) e os feriados do Rio, com o **Carnaval**
+  (tracejada enquanto não fecha; a barrinha da estadia também fica
+  tracejada enquanto é só previsão) e os feriados do Rio, com o **Carnaval**
   em destaque. Toca num dia pra ver quem está aqui e marcar uma data nele.
   Quem ainda não tem data aparece numa faixa acima do calendário.
 
-Primeiras fichas (`SEED_GUESTS` no `js/chegadas.js`): **Jupi** (coletivo
-da Eslovênia), **Pitai Sound System** e **Antônio Castro** (Portugal), todos
-com previsão jan/fev 2027.
+Primeiras fichas (`SEED_GUESTS` e `SEED_GIGS` no `js/chegadas.js`), com o
+que foi combinado no WhatsApp em 25/11/2026: **Pitaya Sound System** (Guido,
+~28/01 → ~21/02), **Jupi** (Zoja e Mila, da Eslovênia, vindo da Bahia,
+~19/02 → ~27/02, ficam lá em casa; gig dia 20/02 em conversa) e **Antônio
+Castro** (Portugal, jan/fev 2027, sem data ainda). Telefones não vão no
+código (o site é público): ficam só na ficha, que grava no Firebase.
 
 Sincroniza pelo mesmo projeto Firebase **sem mexer nas regras**: os
 registros moram na coleção `pato_settings` (já liberada) com ids

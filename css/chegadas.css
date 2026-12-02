@@ -199,6 +199,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .st-tbc b { color: var(--amber); }
 .st-tbc .st-dot { animation: blink 1.4s steps(2, start) infinite; }
 .st-ok b { color: #fff; }
+.st-prev b { color: var(--amber); }
 .st-hoje b, .st-rio b { color: var(--green); }
 .st-hoje .st-dot { animation: blink .9s steps(2, start) infinite; }
 .st-foi b { color: #77716a; }
@@ -420,6 +421,7 @@ input:focus, select:focus, textarea:focus {
   gap: 2px;
 }
 .cal-stays i { display: block; height: 3px; background: var(--c); }
+.cal-stays i.is-prev { background: repeating-linear-gradient(90deg, var(--c) 0 5px, transparent 5px 8px); }
 .cal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
 .legend-item {
   border: 0;
@@ -432,6 +434,7 @@ input:focus, select:focus, textarea:focus {
   font-size: 13px;
 }
 .legend-item i { width: 18px; height: 4px; background: var(--c); border-radius: 2px; }
+.legend-item.is-prev i { background: repeating-linear-gradient(90deg, var(--c) 0 5px, transparent 5px 8px); }
 .legend-item small { font-weight: 400; color: var(--muted); font-family: var(--mono); }
 .legend-empty { font-size: 13px; color: var(--muted); }
 
@@ -467,6 +470,7 @@ input:focus, select:focus, textarea:focus {
 .gp-status small { font-weight: 400; color: #a9a296; text-transform: none; margin-left: 4px; }
 .gp-status.st-tbc { color: var(--amber); }
 .gp-status.st-ok { color: #fff; }
+.gp-status.st-prev { color: var(--amber); }
 .gp-status.st-hoje, .gp-status.st-rio { color: var(--green); }
 .gp-status.st-foi { color: #77716a; }
 .icon-btn {
@@ -543,6 +547,17 @@ input:focus, select:focus, textarea:focus {
 }
 .trip-label { font: 700 11px/1 var(--mono); text-transform: uppercase; letter-spacing: .12em; margin-bottom: 8px; }
 .trip-fields { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, 1.3fr); gap: 8px; }
+.check-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0 0 14px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.check-line input { width: 20px; height: 20px; accent-color: var(--st-fechado); margin: 0; }
+.check-line small { font-weight: 400; color: var(--muted); }
 .progress { height: 6px; border-radius: 3px; background: #ece5d6; overflow: hidden; margin-bottom: 8px; }
 .progress span { display: block; height: 100%; background: var(--st-fechado); transition: width .25s; }
 .checklist { list-style: none; margin: 0; padding: 0; }
