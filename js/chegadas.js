@@ -17,7 +17,7 @@
   /* BUILD tem que ser igual ao data-build do chegadas.html: suba os dois
      juntos com o ?v=. Se o HTML velho carregar o JS novo (cache),
      recarrega uma vez em vez de travar. */
-  const BUILD = "4";
+  const BUILD = "5";
   if (document.documentElement.dataset.build !== BUILD) {
     const tried = (() => { try { return sessionStorage.getItem("ch_build_reload") === BUILD; } catch (err) { return false; } })();
     if (!tried) {
@@ -131,6 +131,27 @@
   };
   const isSeedGig = (id) => Object.prototype.hasOwnProperty.call(SEED_GIGS, id);
 
+  /* ── casas: onde dá pra marcar a galera ─────────────────────
+     As que o Beno já tem nos apps de gigs (app de shows, Frisson, Pato)
+     e as que ele citou. Contato e WhatsApp vêm ao vivo do app de shows
+     (beno_contatos), casando pelo nome da casa — assim o número não
+     fica no código e, se mudar lá, muda aqui também. */
+  const VENUE_FIELDS = { nome: "", bairro: "", som: "", noites: "", contato: "", whatsapp: "", instagram: "", notas: "", app: "" };
+  const SEED_VENUES = {
+    arquivo: { nome: "Arquivo", contato: "Vicky", notas: "O Antônio já falou com a Vicky." },
+    "bar-escuta": { nome: "Bar Escuta" },
+    calma: { nome: "Calma", contato: "Renata" },
+    "destilaria-maravilha": { nome: "Destilaria Maravilha", contato: "Caio Bucker" },
+    frisson: { nome: "Frisson", app: "frisson.html", notas: "A agenda fica no app do Frisson." },
+    "helena-horto": { nome: "Helena Horto", bairro: "Horto" },
+    macuna: { nome: "Macuna", contato: "Marco Antonio" },
+    "pato-com-laranja": { nome: "Pato com Laranja", bairro: "Leblon · São Conrado · Barra", app: "pato.html", notas: "A agenda das unidades fica no app do Pato." },
+    quartinho: { nome: "Quartinho", contato: "Bernardo Campos" },
+    trauma: { nome: "Trauma" },
+  };
+  const isSeedVenue = (id) => Object.prototype.hasOwnProperty.call(SEED_VENUES, id);
+  const APP_NAMES = { "frisson.html": "Frisson", "pato.html": "Pato" };
+
   /* bandeira pelo nome do país (sem acento, minúsculo) */
   const FLAGS = {
     eslovenia: "🇸🇮", slovenia: "🇸🇮", portugal: "🇵🇹", brasil: "🇧🇷", brazil: "🇧🇷", argentina: "🇦🇷",
@@ -160,18 +181,22 @@
   let todayKey = keyFromDate(today);
   let view = { year: today.getFullYear(), month: today.getMonth() + 1 };
   let viewChosen = false;
-  const COLS = ["guests", "gigs", "config"];
-  const emptyCols = () => ({ guests: {}, gigs: {}, config: {} });
+  const COLS = ["guests", "gigs", "venues", "config"];
+  const emptyCols = () => ({ guests: {}, gigs: {}, venues: {}, config: {} });
   let stored = emptyCols();
   let pending = emptyCols();
   let guests = {};
   let gigs = {};
+  let venues = {};
   let config = {};
   let currentTab = "chegadas";
   let activeGuestId = null;
   let activeGigId = null;
   let activeDayKey = null;
   let msgState = null;
+  let venueState = null; // { id } de uma casa salva, ou { vkey } de uma que só existe no app de shows
+  let offerGuestId = null;
+  let benoExpanded = false;
 
   function rebuild() {
     const gs = {};
@@ -189,6 +214,14 @@
       else gg[id] = { ...(gg[id] || {}), ...g, id };
     });
     gigs = gg;
+    const vs = {};
+    Object.entries(SEED_VENUES).forEach(([id, v]) => { vs[id] = { ...VENUE_FIELDS, ...v }; });
+    Object.entries(stored.venues).forEach(([id, v]) => {
+      if (!v || v.deleted) delete vs[id];
+      else vs[id] = { ...VENUE_FIELDS, ...(vs[id] || {}), ...v };
+    });
+    Object.entries(vs).forEach(([id, v]) => { v.id = id; });
+    venues = vs;
     config = stored.config.geral || {};
   }
 
@@ -342,11 +375,58 @@
         if (user && !started) {
           started = true;
           startSync();
+          watchShowsApp(fsMod.collection);
         }
       });
     } catch (err) {
       goLocal("Firebase indisponível");
     }
+  }
+
+  /* ── app de shows (e app DJ): só leitura ────────────────────
+     Os contatos e negociações do app do Beno moram em beno_contatos e
+     beno_negociacoes, no mesmo projeto. Aqui só se lê — nada é gravado
+     lá. Sem nuvem, vale a cópia que o app de shows deixou neste
+     aparelho; o app DJ não tem nuvem, então entra só pela cópia local. */
+  const showsCloud = { contacts: null, deals: null };
+  let shows = { contacts: [], deals: [] };
+
+  function readAppCopy(key) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || "null") || {};
+      return { contacts: Object.values(raw.contacts || {}), deals: Object.values(raw.deals || {}) };
+    } catch (err) {
+      return { contacts: [], deals: [] };
+    }
+  }
+
+  function rebuildShows() {
+    const beno = readAppCopy("beno_negocia_data_v1");
+    const dj = readAppCopy("dj_negocia_data_v1");
+    const seen = new Set();
+    const uniq = (arr, keyOf) => arr.filter((x) => {
+      if (!x || typeof x !== "object") return false;
+      const k = keyOf(x);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    shows = {
+      contacts: uniq([...(showsCloud.contacts || beno.contacts), ...dj.contacts], (c) => `c|${norm(c.nome)}|${waDigits(c.whatsapp)}|${norm(c.casa)}`),
+      deals: uniq([...(showsCloud.deals || beno.deals), ...dj.deals], (d) => `d|${d.id || ""}|${norm(d.casa)}|${d.dataAlvo || ""}`),
+    };
+  }
+
+  function watchShowsApp(collection) {
+    [["beno_contatos", "contacts"], ["beno_negociacoes", "deals"]].forEach(([name, slot]) => {
+      onSnapshot(collection(db, name), (snap) => {
+        const arr = [];
+        snap.forEach((d) => arr.push({ ...d.data(), id: d.id }));
+        showsCloud[slot] = arr;
+        rebuildShows();
+        renderVenueViews();
+      }, (err) => console.warn("App de shows fora do alcance, usando a cópia do aparelho:", err && err.code));
+    });
   }
 
   /* ── helpers ───────────────────────────────────────────── */
@@ -652,6 +732,359 @@
   }
 
   /* ── ficha ──────────────────────────────────────────────── */
+  /* ── casas ──────────────────────────────────────────────── */
+  // "Bar Escuta" e "Escuta" são a mesma casa
+  const venueKey = (s) => norm(s).replace(/^(bar|casa|clube|club|the)\s+/, "").replace(/[^a-z0-9]+/g, "");
+  // um contato do app de shows pode cuidar de várias: "Major, Sala e Fugaz"
+  function casaKeys(casa) {
+    const parts = String(casa || "").split(/\s*(?:,|\/|&|\+|\se\s)\s*/).map(venueKey);
+    return [...new Set([venueKey(casa), ...parts])].filter(Boolean);
+  }
+  const sameVenue = (casa, v) => !!casa && casaKeys(casa).includes(venueKey(v.nome));
+
+  // o que o app de shows sabe desta casa
+  function showsInfo(v) {
+    if (!venueKey(v.nome)) return { contacts: [], deals: [] };
+    const nome = norm(v.nome);
+    const quem = norm(v.contato);
+    const contacts = shows.contacts.filter((c) => {
+      if (c.casa) return sameVenue(c.casa, v);
+      const n = norm(c.nome);
+      // sem casa no cadastro: "Renata Calma" é a Renata, da Calma
+      return (quem && n === quem) || (nome.length >= 4 && ` ${n} `.includes(` ${nome} `));
+    });
+    const deals = shows.deals.filter((d) => sameVenue(d.casa, v));
+    return { contacts, deals };
+  }
+  function pickContact(v, info) {
+    const quem = norm(v.contato);
+    const withWa = info.contacts.filter((c) => waDigits(c.whatsapp));
+    return (quem && withWa.find((c) => norm(c.nome).startsWith(quem))) || withWa[0] || info.contacts[0] || null;
+  }
+  const venueContact = (v, info) => v.contato || (pickContact(v, info) || {}).nome || "";
+  const venuePhone = (v, info) => v.whatsapp || (pickContact(v, info) || {}).whatsapp || "";
+  function venueBairro(v, info) {
+    if (v.bairro) return v.bairro;
+    const src = [...info.contacts, ...info.deals].find((x) => x.bairro || x.cidade);
+    return src ? src.bairro || src.cidade : "";
+  }
+  const gigsAt = (v) => (venueKey(v.nome) ? Object.values(gigs).filter((x) => sameVenue(x.casa, v)).sort(byGigDate) : []);
+  const gigOfAt = (guestId, v) => gigsOf(guestId).find((x) => x.status !== "caiu" && sameVenue(x.casa, v)) || null;
+
+  const sortedVenues = () => Object.values(venues).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+
+  /* Casas que aparecem no app de shows (contatos e negociações) e ainda
+     não estão na lista. Abrir uma e oferecer alguém já traz ela pra cá. */
+  function showsOnlyVenues() {
+    const have = new Set();
+    Object.values(venues).forEach((v) => have.add(venueKey(v.nome)));
+    const hidden = new Set(config.casasOcultas || []);
+    const map = new Map();
+    const add = (casa, extra) => {
+      const nome = String(casa || "").trim();
+      const k = venueKey(nome);
+      // "Quinta m…": nome cortado na importação da agenda
+      if (!k || /…$/.test(nome) || hidden.has(k) || casaKeys(nome).some((x) => have.has(x))) return;
+      const e = map.get(k) || { vkey: k, nome, lugar: "", contatos: [], negociacoes: 0 };
+      if (!e.lugar) e.lugar = extra.bairro || extra.cidade || "";
+      if (extra.contato && !e.contatos.includes(extra.contato)) e.contatos.push(extra.contato);
+      if (extra.deal) e.negociacoes++;
+      map.set(k, e);
+    };
+    shows.contacts.forEach((c) => add(c.casa, { contato: c.nome, bairro: c.bairro, cidade: c.cidade }));
+    shows.deals.forEach((d) => { if (!d.cortado) add(d.casa, { bairro: d.bairro, deal: true }); });
+    return [...map.values()].sort((a, b) =>
+      (b.contatos.length > 0) - (a.contatos.length > 0) || b.negociacoes - a.negociacoes || a.nome.localeCompare(b.nome, "pt-BR"));
+  }
+  const virtualVenue = (e) => ({ ...VENUE_FIELDS, nome: e.nome, bairro: e.lugar });
+
+  function findVenue(nome) {
+    const k = venueKey(nome);
+    if (!k) return null;
+    const v = Object.values(venues).find((x) => venueKey(x.nome) === k);
+    if (v) return v;
+    const e = showsOnlyVenues().find((x) => x.vkey === k);
+    return e ? virtualVenue(e) : null;
+  }
+
+  const PLACE_COLORS = ["#5856d6", "#ff9500", "#30b0c7", "#af52de", "#ff2d55", "#34c759", "#a2845e", "#007aff"];
+  function placeColor(nome) {
+    let h = 0;
+    for (const ch of norm(nome)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return PLACE_COLORS[h % PLACE_COLORS.length];
+  }
+  const placeIcon = (nome, cls = "") =>
+    `<span class="avatar avatar-place ${cls}" style="--c:${placeColor(nome)}">${esc(initials(String(nome || "").replace(/\s(de|da|do|das|dos|com|e)\s/gi, " ")))}</span>`;
+  const gigTag = (gig) => `<span class="tag tag-${esc(gig.status || "sondando")}">${esc(GIG_STATUS_NAME[gig.status] || "Sondando")}</span>`;
+
+  function renderCasas() {
+    const list = sortedVenues();
+    $("#venue-list").innerHTML = list.length ? list.map((v) => {
+      const info = showsInfo(v);
+      const sub = [venueBairro(v, info), venueContact(v, info)].filter(Boolean).join(" · ");
+      const here = gigsAt(v).filter((x) => x.status !== "caiu");
+      const meta = here.length
+        ? here.map((x) => `${firstName((guests[x.guestId] || {}).nome) || "?"} ${(GIG_STATUS_NAME[x.status] || "sondando").toLowerCase()}`).join(" · ")
+        : v.som;
+      return `<li><button class="cell" type="button" data-venue="${esc(v.id)}">
+        ${placeIcon(v.nome)}
+        <span class="cell-main">
+          <span class="cell-title">${esc(v.nome)}</span>
+          <span class="cell-sub${sub ? "" : " is-faint"}">${esc(sub || "Sem contato ainda")}</span>
+          ${meta ? `<span class="cell-meta">${esc(meta)}</span>` : ""}
+        </span>
+        ${CHEV}
+      </button></li>`;
+    }).join("") : `<li class="cell cell-empty">Nenhuma casa. Toque no + pra pôr uma.</li>`;
+
+    const extra = showsOnlyVenues();
+    const shown = benoExpanded ? extra : extra.slice(0, 8);
+    $("#shows-title").hidden = !extra.length;
+    $("#shows-list").hidden = !extra.length;
+    $("#shows-note").textContent = extra.length
+      ? "Dos seus contatos e negociações no app de shows. Abra uma pra salvar aqui ou oferecer alguém."
+      : "";
+    $("#shows-list").innerHTML = shown.map((e) => {
+      const sub = [e.lugar, e.contatos[0]].filter(Boolean).join(" · ");
+      const meta = e.negociacoes ? `${e.negociacoes} negociaç${e.negociacoes === 1 ? "ão" : "ões"} no app` : "contato salvo no app";
+      return `<li><button class="cell" type="button" data-vkey="${esc(e.vkey)}">
+        ${placeIcon(e.nome, "is-muted")}
+        <span class="cell-main">
+          <span class="cell-title">${esc(e.nome)}</span>
+          ${sub ? `<span class="cell-sub">${esc(sub)}</span>` : ""}
+          <span class="cell-meta">${esc(meta)}</span>
+        </span>
+        ${CHEV}
+      </button></li>`;
+    }).join("") + (extra.length > shown.length
+      ? `<li><button id="shows-more" class="row row-action" type="button">Mostrar todas (${extra.length})</button></li>`
+      : "");
+
+    // sugestões no campo "Casa / festa" da data
+    $("#venue-names").innerHTML = [...list.map((v) => v.nome), ...extra.map((e) => e.nome)]
+      .map((n) => `<option value="${esc(n)}"></option>`).join("");
+  }
+
+  /* ── ficha da casa ─────────────────────────────────────── */
+  const venueModal = $("#venue-modal");
+  const VENUE_INPUTS = ["nome", "bairro", "som", "noites", "contato", "whatsapp", "instagram", "notas"];
+
+  function openVenue(id, vkey) {
+    let base;
+    if (id && venues[id]) base = venues[id];
+    else if (vkey) {
+      const e = showsOnlyVenues().find((x) => x.vkey === vkey);
+      if (!e) return;
+      base = virtualVenue(e);
+    } else base = { ...VENUE_FIELDS };
+    venueState = { id: id && venues[id] ? id : null, vkey: vkey || null };
+    VENUE_INPUTS.forEach((f) => { $(`#vn-${f}`).value = base[f] || ""; });
+    $("#venue-title").textContent = venueState.id ? "Casa" : vkey ? "Do app de shows" : "Nova casa";
+    $("#vn-delete").textContent = venueState.id ? "Tirar da lista" : "Esconder desta lista";
+    $("#vn-delete").hidden = !venueState.id && !vkey;
+    renderVenue();
+    openModal(venueModal);
+    if (!venueState.id && !vkey) setTimeout(() => $("#vn-nome").focus(), 60);
+  }
+
+  // a casa como está no formulário, com o que foi digitado por cima do salvo
+  function venueFromForm() {
+    const base = (venueState && venueState.id && venues[venueState.id]) || {};
+    const v = { ...VENUE_FIELDS, ...base };
+    VENUE_INPUTS.forEach((f) => { v[f] = $(`#vn-${f}`).value.trim(); });
+    return v;
+  }
+
+  function renderVenue() {
+    if (!venueState) return;
+    const v = venueFromForm();
+    const info = showsInfo(v);
+    const pc = pickContact(v, info);
+    // o que vem do app de shows aparece no lugar vazio, sem ser gravado aqui
+    $("#vn-contato").placeholder = (pc && pc.nome) || "Nome";
+    $("#vn-whatsapp").placeholder = (pc && pc.whatsapp) || "Com DDD";
+    $("#vn-bairro").placeholder = venueBairro({ ...v, bairro: "" }, info) || "Adicionar";
+    const notes = [];
+    if (info.contacts.length) notes.push(`No app de shows: ${info.contacts.map((c) => c.nome).filter(Boolean).join(", ")}.`);
+    if (info.deals.length) {
+      const fechou = info.deals.filter((d) => d.etapa === "fechado" || d.etapa === "tocou").length;
+      const n = info.deals.length;
+      notes.push(`${n === 1 ? "1 negociação sua" : `${n} negociações suas`} com eles${fechou ? `, ${fechou} fechada${fechou === 1 ? "" : "s"}` : ""}.`);
+    }
+    $("#vn-shows-note").textContent = notes.join(" ");
+    $("#vn-wa").disabled = !waDigits(venuePhone(v, info));
+    $("#vn-ig").disabled = !igHandle(v.instagram);
+    $("#vn-app").hidden = !v.app;
+    $("#vn-app-label").textContent = APP_NAMES[v.app] || "Agenda";
+    venueModal.querySelector(".actions").classList.toggle("actions-3", !!v.app);
+
+    const active = sortedGuests().filter((g) => guestStatus(g).code !== "foi");
+    $("#vn-offer").innerHTML = active.length ? active.map((g) => {
+      const gig = gigOfAt(g.id, v);
+      return `<li><button class="cell cell-compact" type="button" data-offer="${esc(g.id)}">
+        ${avatar(g, "avatar-small")}
+        <span class="cell-main">
+          <span class="cell-title">${esc(g.nome)}</span>
+          <span class="cell-meta">${esc(stayText(g))}</span>
+        </span>
+        ${gig ? gigTag(gig) : `<span class="cell-value cell-link">Oferecer</span>`}
+      </button></li>`;
+    }).join("") : `<li class="cell cell-empty">Ninguém chegando agora.</li>`;
+
+    const here = gigsAt(v);
+    $("#vn-gigs-title").hidden = !here.length;
+    $("#vn-gigs").innerHTML = here.length ? `<ul class="group list">${here.map((x) => gigCell(x)).join("")}</ul>` : "";
+  }
+
+  function saveVenue(closeAfter = true) {
+    const v = venueFromForm();
+    if (!v.nome) {
+      showToast("Ponha o nome da casa.");
+      $("#vn-nome").focus();
+      return null;
+    }
+    let id = venueState.id;
+    let base = id ? venues[id] : null;
+    if (!id) {
+      // a mesma casa já está na lista: completa ela em vez de duplicar
+      base = Object.values(venues).find((x) => venueKey(x.nome) === venueKey(v.nome)) || null;
+      id = base ? base.id : (venues[venueKey(v.nome).slice(0, 32)] ? uid("v") : venueKey(v.nome).slice(0, 32));
+    }
+    const { id: _drop, ...prev } = base || { ...VENUE_FIELDS };
+    const next = { ...VENUE_FIELDS, ...prev };
+    // editando, vale tudo (até apagar um campo); trazendo pra lista, só completa
+    VENUE_INPUTS.forEach((f) => { if (venueState.id || v[f]) next[f] = v[f]; });
+    const changed = !base || VENUE_INPUTS.some((f) => (base[f] || "") !== next[f]);
+    if (changed) write({ venues: { [id]: { ...next, atualizado: Date.now() } } });
+    venueState = { id, vkey: null };
+    if (closeAfter) {
+      closeModal(venueModal);
+      if (changed) showToast("Casa salva.");
+    }
+    return id;
+  }
+
+  $("#vn-save").addEventListener("click", () => saveVenue(true));
+  $("#vn-delete").addEventListener("click", () => {
+    if (!venueState) return;
+    if (!venueState.id) {
+      const ocultas = [...new Set([...(config.casasOcultas || []), venueState.vkey])];
+      closeModal(venueModal);
+      write({ config: { geral: { ...config, casasOcultas: ocultas } } });
+      showToast("Escondida. No app de shows ela continua.");
+      return;
+    }
+    const v = venues[venueState.id];
+    if (!v || !confirm(`Tirar ${v.nome} da lista?`)) return;
+    closeModal(venueModal);
+    write({ venues: { [v.id]: isSeedVenue(v.id) ? { deleted: true } : null } });
+    showToast(`${v.nome} saiu da lista.`);
+  });
+  venueModal.addEventListener("input", (e) => {
+    if (["vn-nome", "vn-contato", "vn-whatsapp", "vn-instagram"].includes(e.target.id)) renderVenue();
+  });
+  venueModal.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || !venueState) return;
+    const v = venueFromForm();
+    if (b.id === "vn-wa") {
+      const n = waDigits(venuePhone(v, showsInfo(v)));
+      if (n) window.open(`https://wa.me/${n}`, "_blank", "noopener");
+    } else if (b.id === "vn-ig") {
+      const h = igHandle(v.instagram);
+      if (h) window.open(`https://instagram.com/${encodeURIComponent(h)}`, "_blank", "noopener");
+    } else if (b.id === "vn-app") {
+      if (v.app) window.open(v.app, "_blank", "noopener");
+    } else if (b.dataset.offer) {
+      const gig = gigOfAt(b.dataset.offer, v);
+      if (gig) {
+        closeModal(venueModal);
+        openGig(gig.id);
+        return;
+      }
+      const id = saveVenue(false);
+      if (!id) return;
+      closeModal(venueModal);
+      offerTo(b.dataset.offer, id);
+    } else if (b.dataset.gig) {
+      closeModal(venueModal);
+      openGig(b.dataset.gig);
+    }
+  });
+
+  /* ── oferecer alguém pras casas (a partir da ficha) ──────── */
+  const offerModal = $("#offer-modal");
+  function openOffer(guestId) {
+    if (!guests[guestId]) return;
+    offerGuestId = guestId;
+    renderOffer();
+    openModal(offerModal);
+  }
+  function renderOffer() {
+    const g = guests[offerGuestId];
+    if (!g) return;
+    $("#offer-title").textContent = `Oferecer ${firstName(g.nome)}`;
+    $("#offer-sub").textContent = `No Rio ${periodBr(g)}`;
+    $("#offer-list").innerHTML = sortedVenues().map((v) => {
+      const info = showsInfo(v);
+      const gig = gigOfAt(g.id, v);
+      const sub = [venueContact(v, info), waDigits(venuePhone(v, info)) ? "" : "sem WhatsApp"].filter(Boolean).join(" · ");
+      return `<li><button class="cell cell-compact" type="button" data-offer-venue="${esc(v.id)}">
+        ${placeIcon(v.nome, "avatar-small")}
+        <span class="cell-main">
+          <span class="cell-title">${esc(v.nome)}</span>
+          ${sub ? `<span class="cell-meta">${esc(sub)}</span>` : ""}
+        </span>
+        ${gig ? gigTag(gig) : `<span class="cell-value cell-link">Oferecer</span>`}
+      </button></li>`;
+    }).join("") || `<li class="cell cell-empty">Nenhuma casa na lista.</li>`;
+  }
+  offerModal.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    const guestId = offerGuestId;
+    if (!b || !guestId) return;
+    if (b.dataset.offerVenue) {
+      const v = venues[b.dataset.offerVenue];
+      if (!v) return;
+      const gig = gigOfAt(guestId, v);
+      closeModal(offerModal);
+      if (gig) openGig(gig.id);
+      else offerTo(guestId, v.id);
+    } else if (b.id === "offer-free") {
+      closeModal(offerModal);
+      openMsg("pitch", guestId);
+    }
+  });
+
+  function offerTo(guestId, venueId) {
+    const v = venues[venueId];
+    if (!v) return;
+    const info = showsInfo(v);
+    openMsg("pitch", guestId, { phone: venuePhone(v, info), contato: venueContact(v, info), casa: v.nome, bairro: venueBairro(v, info) });
+  }
+
+  /* Mandou ou copiou a oferta pra uma casa: entra como "sondando" nas
+     datas, pra nada ficar só na memória. Uma vez por casa e pessoa. */
+  function markOffered() {
+    const st = msgState;
+    if (!st || !st.casa || st.marked || !guests[st.guestId]) return false;
+    st.marked = true;
+    if (gigOfAt(st.guestId, { nome: st.casa })) return false;
+    write({ gigs: { [uid("d")]: {
+      guestId: st.guestId, status: "sondando", data: "", hora: "",
+      casa: st.casa, bairro: st.bairro || "", cache: "",
+      contato: st.contato || "", telefone: st.phone || "",
+      obs: `Oferecido em ${shortBr(todayKey)}.`, atualizado: Date.now(),
+    } } });
+    return true;
+  }
+
+  function renderVenueViews() {
+    renderCasas();
+    if (venueState && !venueModal.hidden) renderVenue();
+    if (offerGuestId && !offerModal.hidden) renderOffer();
+  }
+
   const panel = $("#guest-panel");
 
   function openGuest(id) {
@@ -661,7 +1094,7 @@
       if (input.type === "checkbox") input.checked = !!guests[id][input.dataset.f];
       else input.value = guests[id][input.dataset.f] || "";
     });
-    $("#back-label").textContent = currentTab === "agenda" ? "Agenda" : "Chegadas";
+    $("#back-label").textContent = TAB_TITLES[currentTab] || "Chegadas";
     renderGuestPanel();
     panel.hidden = false;
     $("#backdrop").hidden = false;
@@ -784,7 +1217,7 @@
     } else if (t.id === "gp-welcome") {
       openMsg("welcome", g.id);
     } else if (t.id === "gp-pitch") {
-      openMsg("pitch", g.id);
+      openOffer(g.id);
     } else if (t.id === "gp-delete") {
       deleteGuest(g.id);
     }
@@ -869,6 +1302,16 @@
   }
 
   $("#gg-save").addEventListener("click", () => saveGig(true));
+  // escolheu uma casa da lista: completa bairro, contato e WhatsApp vazios
+  $("#gg-casa").addEventListener("change", () => {
+    const v = findVenue($("#gg-casa").value);
+    if (!v) return;
+    const info = showsInfo(v);
+    const fill = (sel, val) => { if (!$(sel).value.trim() && val) $(sel).value = val; };
+    fill("#gg-bairro", venueBairro(v, info));
+    fill("#gg-contato", venueContact(v, info));
+    fill("#gg-tel", venuePhone(v, info));
+  });
   $("#gg-delete").addEventListener("click", () => {
     if (!activeGigId || !confirm("Apagar esta data?")) return;
     write({ gigs: { [activeGigId]: isSeedGig(activeGigId) ? { deleted: true } : null } });
@@ -950,10 +1393,17 @@
         ? `Em inglês, com chegada, onde fica e as datas fechadas. Vai pro WhatsApp de ${firstName(g.nome)}.`
         : "Em inglês, com chegada, onde fica e as datas fechadas. Sem WhatsApp na ficha, o WhatsApp abre pra você escolher a conversa.";
     } else {
-      $("#msg-title").textContent = "Oferecer";
-      $("#msg-hint").textContent = waDigits(extra.phone)
-        ? "Vai pro WhatsApp da casa desta data."
-        : "Pra mandar pras casas e festas. O WhatsApp abre pra você escolher a conversa. A bio e o link vêm da ficha.";
+      $("#msg-title").textContent = extra.casa ? extra.casa : "Oferecer";
+      if (extra.casa) {
+        const to = waDigits(extra.phone)
+          ? `Vai pro WhatsApp ${extra.contato ? `de ${firstName(extra.contato)}` : "da casa"}.`
+          : "A casa ainda não tem WhatsApp aqui — o WhatsApp abre pra você escolher a conversa.";
+        $("#msg-hint").textContent = `${to} Ao mandar, entra nas datas como sondando.`;
+      } else {
+        $("#msg-hint").textContent = waDigits(extra.phone)
+          ? "Vai pro WhatsApp da casa desta data."
+          : "Pra mandar pras casas e festas. O WhatsApp abre pra você escolher a conversa. A bio e o link vêm da ficha.";
+      }
     }
     openModal(msgModal);
   }
@@ -975,6 +1425,7 @@
     const text = $("#msg-text").value;
     const n = msgState.kind === "welcome" ? waDigits(g && g.whatsapp) : waDigits(msgState.phone);
     window.open(`https://wa.me/${n}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    if (markOffered()) showToast(`${firstName(g.nome)} · ${msgState.casa}: sondando.`);
   });
   $("#msg-copy").addEventListener("click", async () => {
     const ta = $("#msg-text");
@@ -984,7 +1435,7 @@
       ta.select();
       document.execCommand("copy");
     }
-    showToast("Copiado");
+    showToast(markOffered() ? "Copiado. Entrou nas datas como sondando." : "Copiado");
   });
 
   /* ── dia da agenda ─────────────────────────────────────── */
@@ -1045,6 +1496,8 @@
     m.hidden = true;
     if (m === msgModal) msgState = null;
     if (m === dayModal) activeDayKey = null;
+    if (m === venueModal) venueState = null;
+    if (m === offerModal) offerGuestId = null;
     if (!document.querySelector(".sheet:not([hidden])")) document.body.classList.remove("modal-open");
   }
   document.querySelectorAll(".sheet").forEach((m) => {
@@ -1061,20 +1514,21 @@
   $("#backdrop").addEventListener("click", closeGuest);
 
   /* ── abas e navegação ──────────────────────────────────── */
-  const TAB_TITLES = { chegadas: "Chegadas", agenda: "Agenda" };
+  const TABS = ["chegadas", "agenda", "casas"];
+  const TAB_TITLES = { chegadas: "Chegadas", agenda: "Agenda", casas: "Casas" };
+  const ADD_LABELS = { chegadas: "Receber alguém", agenda: "Nova data", casas: "Nova casa" };
   function setTab(tab) {
-    currentTab = tab === "agenda" ? "agenda" : "chegadas";
+    currentTab = TABS.includes(tab) ? tab : "chegadas";
     document.querySelectorAll(".tabbar-btn").forEach((b) => {
       const on = b.dataset.tab === currentTab;
       b.classList.toggle("is-on", on);
       b.setAttribute("aria-selected", on ? "true" : "false");
     });
-    $("#view-chegadas").hidden = currentTab !== "chegadas";
-    $("#view-agenda").hidden = currentTab !== "agenda";
+    TABS.forEach((t) => { $(`#view-${t}`).hidden = currentTab !== t; });
     $("#big-title").textContent = TAB_TITLES[currentTab];
     $("#small-title").textContent = TAB_TITLES[currentTab];
-    $("#add-btn").setAttribute("aria-label", currentTab === "agenda" ? "Nova data" : "Receber alguém");
-    try { history.replaceState(null, "", currentTab === "agenda" ? "#agenda" : location.pathname + location.search); } catch (err) {}
+    $("#add-btn").setAttribute("aria-label", ADD_LABELS[currentTab]);
+    try { history.replaceState(null, "", currentTab === "chegadas" ? location.pathname + location.search : `#${currentTab}`); } catch (err) {}
     window.scrollTo(0, 0);
   }
   document.querySelectorAll(".tabbar-btn").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
@@ -1082,6 +1536,8 @@
   $("#add-btn").addEventListener("click", () => {
     if (currentTab === "agenda") {
       openGig(null, {});
+    } else if (currentTab === "casas") {
+      openVenue(null);
     } else {
       openModal(newModal);
       setTimeout(() => $("#ng-nome").focus(), 60);
@@ -1094,6 +1550,9 @@
     if (b.dataset.guest) openGuest(b.dataset.guest);
     else if (b.dataset.gig) openGig(b.dataset.gig);
     else if (b.dataset.day) openDay(b.dataset.day);
+    else if (b.dataset.venue) openVenue(b.dataset.venue);
+    else if (b.dataset.vkey) openVenue(null, b.dataset.vkey);
+    else if (b.id === "shows-more") { benoExpanded = true; renderCasas(); }
   });
 
   $("#prev-month").addEventListener("click", () => moveMonth(-1));
@@ -1124,6 +1583,7 @@
     renderBoard();
     renderNextGigs();
     renderAgenda();
+    renderVenueViews();
     if (activeGuestId) renderGuestPanel();
     if (activeDayKey) renderDay();
   }
@@ -1169,6 +1629,7 @@
     $("#countries").innerHTML = COUNTRY_LIST.map((c) => `<option value="${esc(c)}"></option>`).join("");
     loadLocal();
     rebuild();
+    rebuildShows();
     tick();
     setInterval(tick, 20000);
     renderSync();
@@ -1176,7 +1637,14 @@
     connectFirebase();
   }
 
-  setTab(location.hash === "#agenda" ? "agenda" : "chegadas");
+  // o app de shows aberto em outra aba deste aparelho: atualiza na hora
+  window.addEventListener("storage", (e) => {
+    if (e.key !== "beno_negocia_data_v1" && e.key !== "dj_negocia_data_v1") return;
+    rebuildShows();
+    renderVenueViews();
+  });
+
+  setTab(location.hash.slice(1));
   if (isUnlocked()) startApp();
   else {
     $("#login-gate").hidden = false;

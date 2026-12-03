@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-build="4">
+<html lang="pt-BR" data-build="5">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -19,7 +19,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-chegadas-192-v2.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-chegadas-512-v2.png" />
   <link rel="manifest" href="manifest-chegadas.json?v=2" />
-  <link rel="stylesheet" href="css/chegadas.css?v=4" />
+  <link rel="stylesheet" href="css/chegadas.css?v=5" />
 </head>
 <body>
 
@@ -66,6 +66,15 @@
     <div id="month-gigs"></div>
   </main>
 
+  <!-- Casas -->
+  <main id="view-casas" class="view" hidden>
+    <ul id="venue-list" class="group list"></ul>
+    <p class="section-footer">Toque numa casa pra oferecer quem está chegando. Contato e WhatsApp vêm do app de shows.</p>
+    <h2 id="shows-title" class="section-header" hidden>No app de shows</h2>
+    <ul id="shows-list" class="group list" hidden></ul>
+    <p id="shows-note" class="section-footer"></p>
+  </main>
+
   <!-- Abas embaixo -->
   <nav class="tabbar" role="tablist">
     <button class="tabbar-btn" type="button" data-tab="chegadas" role="tab">
@@ -75,6 +84,10 @@
     <button class="tabbar-btn" type="button" data-tab="agenda" role="tab">
       <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
       <span>Agenda</span>
+    </button>
+    <button class="tabbar-btn" type="button" data-tab="casas" role="tab">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5 5.2 4h13.6l1.7 5.5"/><path d="M3.5 9.5a2.83 2.83 0 0 0 5.67 0 2.83 2.83 0 0 0 5.66 0 2.83 2.83 0 0 0 5.67 0"/><path d="M5.2 12.4V20.5h13.6v-8.1"/><path d="M10 20.5v-4.8h4v4.8"/></svg>
+      <span>Casas</span>
     </button>
   </nav>
 
@@ -220,7 +233,7 @@
         <label class="row"><span class="row-label">Hora</span><input id="gg-hora" class="row-input" type="time" /></label>
       </div>
       <div class="group group-spaced">
-        <label class="row"><span class="row-label">Casa / festa</span><input id="gg-casa" class="row-input" type="text" placeholder="Nome" autocomplete="off" /></label>
+        <label class="row"><span class="row-label">Casa / festa</span><input id="gg-casa" class="row-input" type="text" list="venue-names" placeholder="Nome" autocomplete="off" /></label>
         <label class="row"><span class="row-label">Bairro</span><input id="gg-bairro" class="row-input" type="text" placeholder="Adicionar" autocomplete="off" /></label>
         <label class="row"><span class="row-label">Cachê</span><input id="gg-cache" class="row-input" type="text" placeholder="Valor" autocomplete="off" /></label>
       </div>
@@ -273,7 +286,80 @@
     </div>
   </div>
 
+  <!-- Casa -->
+  <div id="venue-modal" class="sheet" hidden>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="venue-title">
+      <div class="sheet-bar">
+        <button class="text-btn" type="button" data-modal-close>Cancelar</button>
+        <h2 id="venue-title">Casa</h2>
+        <button id="vn-save" class="text-btn text-strong" type="button">Salvar</button>
+      </div>
+      <div class="actions actions-2">
+        <button id="vn-wa" class="action" type="button">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 1 3.6 6.7L4 19.6l1-3.4A8 8 0 0 1 4 12Z"/></svg>
+          <span>WhatsApp</span>
+        </button>
+        <button id="vn-ig" class="action" type="button">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".9" fill="currentColor" stroke="none"/></svg>
+          <span>Instagram</span>
+        </button>
+        <button id="vn-app" class="action" type="button" hidden>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+          <span id="vn-app-label">Agenda</span>
+        </button>
+      </div>
+      <div class="group group-spaced">
+        <label class="row"><span class="row-label">Nome</span><input id="vn-nome" class="row-input" type="text" placeholder="Casa, bar, festa" autocomplete="off" /></label>
+        <label class="row"><span class="row-label">Bairro</span><input id="vn-bairro" class="row-input" type="text" placeholder="Adicionar" autocomplete="off" /></label>
+        <label class="row"><span class="row-label">Som</span><input id="vn-som" class="row-input" type="text" placeholder="Disco, house, brasilidades" autocomplete="off" /></label>
+        <label class="row"><span class="row-label">Noites</span><input id="vn-noites" class="row-input" type="text" placeholder="Ex.: qui a sáb" autocomplete="off" /></label>
+      </div>
+
+      <h3 class="section-header">Contato</h3>
+      <div class="group">
+        <label class="row"><span class="row-label">Quem</span><input id="vn-contato" class="row-input" type="text" placeholder="Nome" autocomplete="off" /></label>
+        <label class="row"><span class="row-label">WhatsApp</span><input id="vn-whatsapp" class="row-input" type="tel" placeholder="Com DDD" autocomplete="off" /></label>
+        <label class="row"><span class="row-label">Instagram</span><input id="vn-instagram" class="row-input" type="text" placeholder="@casa" autocomplete="off" /></label>
+      </div>
+      <p id="vn-shows-note" class="section-footer"></p>
+
+      <h3 class="section-header">Oferecer</h3>
+      <ul id="vn-offer" class="group list"></ul>
+      <p class="section-footer">Abre a mensagem pronta pro WhatsApp da casa. Ao mandar, entra nas datas como sondando.</p>
+
+      <h3 id="vn-gigs-title" class="section-header" hidden>Datas aqui</h3>
+      <div id="vn-gigs"></div>
+
+      <h3 class="section-header">Notas</h3>
+      <div class="group">
+        <textarea id="vn-notas" class="row-area row-area-solo" rows="3" placeholder="Cachê que pagam, equipamento, como é a noite" aria-label="Notas"></textarea>
+      </div>
+
+      <div class="group group-spaced">
+        <button id="vn-delete" class="row row-action row-danger" type="button">Tirar da lista</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Oferecer alguém pras casas -->
+  <div id="offer-modal" class="sheet" hidden>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="offer-title">
+      <div class="sheet-bar">
+        <span></span>
+        <h2 id="offer-title">Oferecer</h2>
+        <button class="text-btn text-strong" type="button" data-modal-close>OK</button>
+      </div>
+      <p id="offer-sub" class="sheet-sub"></p>
+      <ul id="offer-list" class="group list"></ul>
+      <p class="section-footer">Escolha a casa: a mensagem sai pronta pro WhatsApp de lá e a data entra como sondando.</p>
+      <div class="group group-spaced">
+        <button id="offer-free" class="row row-action" type="button">Só o texto, sem casa</button>
+      </div>
+    </div>
+  </div>
+
   <datalist id="countries"></datalist>
+  <datalist id="venue-names"></datalist>
 
   <!-- Trava de senha -->
   <div id="login-gate" class="login-gate" hidden>
@@ -290,6 +376,6 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <script src="js/chegadas.js?v=4"></script>
+  <script src="js/chegadas.js?v=5"></script>
 </body>
 </html>

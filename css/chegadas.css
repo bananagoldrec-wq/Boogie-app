@@ -694,3 +694,17 @@ input.row-input::-webkit-date-and-time-value { text-align: right; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ── casas ─────────────────────────────────────────────── */
+.avatar-place { border-radius: 10px; }
+.avatar-place.avatar-small { border-radius: 8px; }
+.avatar-place.is-muted { --c: #8e8e93; }
+.cell-sub.is-faint { color: var(--label-2); }
+.cell-link { color: var(--blue); }
+.actions-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.actions-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sheet-sub { margin: -6px 0 12px; text-align: center; font-size: 13px; line-height: 18px; color: var(--label-2); }
+.sheet-sub:empty { display: none; }
+@media (prefers-color-scheme: dark) {
+  .sheet-card .action { background: #2c2c2e; }
+}

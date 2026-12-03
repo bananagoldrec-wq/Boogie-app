@@ -599,6 +599,18 @@ automático.
   feriados do mês numa linha embaixo (Carnaval incluído). No computador os
   nomes aparecem dentro do dia. Toca num dia pra ver quem está aqui e
   marcar uma data nele. O **+** marca uma data nova.
+- **Casas** — onde dá pra marcar a galera: Arquivo, Bar Escuta, Calma,
+  Destilaria Maravilha, Frisson, Helena Horto, Macuna, Pato com Laranja,
+  Quartinho e Trauma (`SEED_VENUES`). Contato e WhatsApp vêm **ao vivo do
+  app de shows** (`beno_contatos`/`beno_negociacoes`, só leitura), casando
+  pelo nome da casa — e, sem nuvem, da cópia que o app de shows e o app DJ
+  deixam no aparelho. Embaixo, "No app de shows" lista as outras casas das
+  suas negociações e contatos; abrir uma traz pra lista, ou dá pra
+  escondê-la. Na ficha da casa, **Oferecer** cada pessoa que está chegando:
+  a mensagem sai pronta pro WhatsApp de lá e, ao mandar (ou copiar), a data
+  entra como *sondando*. O mesmo sai da ficha da pessoa (botão Oferecer →
+  escolhe a casa). Na data, escolher a casa completa bairro, contato e
+  WhatsApp.
 
 Primeiras fichas (`SEED_GUESTS` e `SEED_GIGS` no `js/chegadas.js`), com o
 que foi combinado no WhatsApp: **Antônio Castro** (C4STRO, Portugal,
@@ -610,7 +622,7 @@ público): ficam só na ficha, que grava no Firebase.
 
 Sincroniza pelo mesmo projeto Firebase **sem mexer nas regras**: os
 registros moram na coleção `pato_settings` (já liberada) com ids
-`ch__guests__…`, `ch__gigs__…` e `ch__config__geral`. Sem nuvem, segue
+`ch__guests__…`, `ch__gigs__…`, `ch__venues__…` e `ch__config__geral`. Sem nuvem, segue
 salvando no aparelho e sobe o pendente quando conectar (o pontinho ao lado
 do relógio fica verde quando está sincronizado). Ícones:
 `node tools/make_chegadas_icons.mjs`. Ao mexer em `js/chegadas.js`/
