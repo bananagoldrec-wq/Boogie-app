@@ -420,9 +420,12 @@ Listas de tarefas simples, com visual de app da Apple (Lembretes). Abre em
 
 - **Abas** no topo: Casa (laranja), Banana Gold (amarelo), Produção Musical
   (roxo), DJ (rosa), Frisson (azul), Burocracia (marrom), Santa Teresa
-  (verde) e Imóveis (azul-piscina); o número é quanto falta fazer. Lista
-  padrão nova entra uma vez nos aparelhos que já usam o app (`seeded`); se
-  apagar, ela não volta. O **+** cria uma lista
+  (verde), Imóveis (azul-piscina), Saúde física (vermelho) e Estúdio em casa
+  (anil); o número é quanto falta fazer. Lista e tarefa padrão (as de Saúde
+  física e Estúdio em casa vêm em `DEFAULT_LISTS`) entram uma vez nos
+  aparelhos que já usam o app (`seeded`): se a lista já existe (mesmo nome,
+  ignorando acento e maiúscula) usa ela, tarefa com o mesmo texto não
+  duplica, e o que for apagado não volta. O **+** cria uma lista
   nova; tocar de novo na aba aberta (ou segurar) renomeia, troca a cor ou
   apaga.
 - **Nova tarefa** (na lista ou no botão de baixo) e Enter: entra no fim das
