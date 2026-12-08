@@ -1238,14 +1238,16 @@
     const [y, m] = data.split("-").map(Number);
     view = { year: y, month: m };
     renderCalendar();
-    openDay(data);
+    // a nuvem pode confirmar depois que a pessoa fechou o painel: só
+    // reabre o dia se ele ainda estiver aberto
+    if (!dayPanel.hidden) openDay(data);
   });
   document.getElementById("e-delete").addEventListener("click", async () => {
     if (!activeEventId || !window.confirm("Apagar esse compromisso?")) return;
     const key = activeDayKey;
     await write({ events: { [activeEventId]: null } });
     showToast("Apagado.");
-    openDay(key);
+    if (!dayPanel.hidden && key) openDay(key);
   });
 
   /* ══ ROAD MAP ══════════════════════════════════════════ */
