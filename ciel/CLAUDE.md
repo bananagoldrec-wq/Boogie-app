@@ -30,6 +30,9 @@ por texto e espera vê-las no mesmo link.
   prefixo `ciel__`.
 - A agenda do Ciel é montada pelo dono: não coloque compromissos, faixas ou
   marcos de exemplo. Se testar com dados de verdade, apague-os no fim.
+- Pra conferir a sincronização entre aparelhos depois de uma mudança:
+  `node ciel/tools/teste-sincronizacao.js` (cria, edita e apaga um
+  compromisso "TESTE sync" em dois acessos anônimos diferentes).
 - Chaves locais (`localStorage`, IndexedDB, cache do service worker) usam o
   prefixo `ciel`: o site divide a origem `bananagoldrec-wq.github.io` com
   os outros apps do Boogie-app.
