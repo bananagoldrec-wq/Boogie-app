@@ -4,7 +4,7 @@ App do Ciel: demos, agenda, road map e to-do de cada faixa. É uma réplica
 do app da Bela Ciavatta (mesmas telas, navegação e funções), com
 identidade neutra e dados próprios.
 
-- **Link do app:** https://bananagoldrec-wq.github.io/ciel/
+- **Link do app:** https://bananagoldrec-wq.github.io/Boogie-app/ciel/
 - **Senha:** `ciel`
 
 ## Como entrar (você e quem for editar junto)
@@ -49,19 +49,23 @@ Google Drive em "Qualquer pessoa com o link".
 
 ## Publicação
 
-Cada mudança enviada pro GitHub aparece no mesmo link em 1–2 minutos:
+O Ciel fica na pasta `ciel/` do repositório Boogie-app e é publicado no
+GitHub Pages junto com os outros apps, no mesmo fluxo da Bela Ciavatta:
 
-- push no `main` → workflow **Publicar no GitHub Pages**;
-- push num branch `claude/...` (as conversas com o Claude) → workflow
-  **Levar mudanças pro main** junta o branch no `main` e dispara a
-  publicação.
+- o que chega no branch principal (`claude/disco-boogie-globe-app-fp48c2`)
+  é publicado pelo workflow **Deploy to GitHub Pages**;
+- um branch `claude/...` (as conversas com o Claude) que mexe **só** em
+  `ciel/` é levado sozinho pro branch principal e publicado pelo workflow
+  **Ciel — publicar mudanças**. A mudança aparece no mesmo link em 1–2
+  minutos.
 
 ## Arquivos
 
 - `index.html`, `css/ciel.css`, `js/ciel.js`: o app.
 - `manifest.json`, `sw.js`, `icons/`: instalação como app.
-- `tools/make_icons.py`: gera os ícones (`python3 tools/make_icons.py`,
-  precisa do Pillow; fonte Reenie Beanie, licença SIL OFL).
+- `../tools/make_ciel_icons.py`: gera os ícones
+  (`python3 tools/make_ciel_icons.py` na raiz do repositório, precisa do
+  Pillow; fonte Reenie Beanie, licença SIL OFL).
 
 Ao mexer em `js/ciel.js` ou `css/ciel.css`, suba o `?v=` deles no
 `index.html` e, junto, o `data-build` do `<html>` e o `BUILD` no topo do

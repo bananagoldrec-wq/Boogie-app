@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Gera os ícones do app Ciel (precisa do Pillow).
-Saída: icons/icon-192.png, icons/icon-512.png, icons/apple-touch-icon.png (180).
+Saída: ciel/icons/icon-192.png, ciel/icons/icon-512.png, ciel/icons/apple-touch-icon.png (180).
 Fundo grafite com "ciel" escrito à mão em azul-acinzentado claro
 (Reenie Beanie, em tools/fonts — licença SIL OFL)."""
 import os
@@ -10,7 +10,7 @@ BAND = (59, 62, 66)      # --band
 ACCENT = (195, 204, 211)  # --accent
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = os.path.join(HERE, "fonts", "ReenieBeanie.ttf")
-ROOT = os.path.join(HERE, "..", "icons")
+ROOT = os.path.join(HERE, "..", "ciel", "icons")
 
 
 def render(size):

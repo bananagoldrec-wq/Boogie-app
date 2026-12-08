@@ -1,18 +1,20 @@
 # Ciel — instruções pro Claude
 
-App web estático (HTML/CSS/JS puro, sem build) publicado no GitHub Pages
-em https://bananagoldrec-wq.github.io/ciel/. O dono pede mudanças por
-texto e espera vê-las no mesmo link.
+App web estático (HTML/CSS/JS puro, sem build) nesta pasta `ciel/` do
+Boogie-app, publicado no GitHub Pages em
+https://bananagoldrec-wq.github.io/Boogie-app/ciel/. O dono pede mudanças
+por texto e espera vê-las no mesmo link.
 
 ## Publicar
 
-- Trabalhe no branch que a sessão indicar (`claude/...`) e faça push nele.
-  O workflow `.github/workflows/publicar.yml` junta o branch no `main` e
-  dispara `.github/workflows/pages.yml`, que publica. Não é preciso abrir PR.
-- Depois do push, confira que os dois workflows terminaram com sucesso:
-  `gh api "repos/bananagoldrec-wq/ciel/actions/runs?per_page=5"`.
-  Se o merge der conflito, traga o `main` pro seu branch, resolva e envie
-  de novo.
+- Mexa só em arquivos dentro de `ciel/` e faça push no branch da sessão
+  (`claude/...`). O workflow `.github/workflows/ciel-publicar.yml` junta o
+  branch no branch principal (`claude/disco-boogie-globe-app-fp48c2`) e
+  dispara `pages.yml`, que publica. Se o branch mexer em qualquer arquivo
+  fora de `ciel/`, ele não publica sozinho.
+- Depois do push, confira que os workflows "Ciel — publicar mudanças" e
+  "Deploy to GitHub Pages" terminaram com sucesso:
+  `gh api "repos/bananagoldrec-wq/Boogie-app/actions/runs?per_page=5"`.
 - Ao mexer em `js/ciel.js` ou `css/ciel.css`, suba o `?v=` deles no
   `index.html` e, junto, o `data-build` do `<html>` e o `BUILD` no topo de
   `js/ciel.js` (os três com o mesmo número). Sem isso, aparelhos com a
@@ -30,7 +32,7 @@ texto e espera vê-las no mesmo link.
   marcos de exemplo. Se testar com dados de verdade, apague-os no fim.
 - Chaves locais (`localStorage`, IndexedDB, cache do service worker) usam o
   prefixo `ciel`: o site divide a origem `bananagoldrec-wq.github.io` com
-  o app da Bela Ciavatta.
+  os outros apps do Boogie-app.
 
 ## Estilo
 

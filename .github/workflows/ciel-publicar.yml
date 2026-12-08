@@ -1,0 +1,66 @@
+name: Ciel — publicar mudanças
+
+# Cada conversa com o Claude trabalha num branch "claude/...". Quando um
+# desses branches traz mudanças SÓ na pasta ciel/, este workflow junta o
+# branch no branch principal e dispara a publicação no GitHub Pages: a
+# mudança aparece em https://bananagoldrec-wq.github.io/Boogie-app/ciel/
+# em 1–2 minutos. Se o branch mexer em qualquer outra coisa (outros apps),
+# não faz nada — esses seguem o fluxo de sempre.
+on:
+  push:
+    branches:
+      - 'claude/**'
+    paths:
+      - 'ciel/**'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: ciel-publicar
+  cancel-in-progress: false
+
+env:
+  PRINCIPAL: claude/disco-boogie-globe-app-fp48c2
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do branch principal
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PRINCIPAL }}
+          fetch-depth: 0
+
+      - name: Juntar no branch principal (só se mexer apenas em ciel/)
+        id: merge
+        run: |
+          git fetch origin "$GITHUB_REF_NAME"
+          files=$(git diff --name-only "HEAD...origin/$GITHUB_REF_NAME")
+          if [ -z "$files" ]; then
+            echo "Nada novo pra publicar (o branch principal já tem tudo)."
+            echo "publicar=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          outros=$(echo "$files" | grep -v '^ciel/' || true)
+          if [ -n "$outros" ]; then
+            echo "::notice::O branch mexe em arquivos fora de ciel/ — não publico sozinho:"
+            echo "$outros"
+            echo "publicar=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "ciel-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git merge --no-edit "origin/$GITHUB_REF_NAME" -m "Ciel: publica $GITHUB_REF_NAME"
+          git push origin "HEAD:$PRINCIPAL"
+          echo "publicar=1" >> "$GITHUB_OUTPUT"
+
+      # push feito pelo GITHUB_TOKEN não dispara outros workflows: chama a
+      # publicação (pages.yml) direto no branch principal
+      - name: Publicar no GitHub Pages
+        if: steps.merge.outputs.publicar == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref "$PRINCIPAL" --repo "$GITHUB_REPOSITORY"

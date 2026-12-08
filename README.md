@@ -413,6 +413,19 @@ ouvir. Ícones: `python3 tools/make_belaciavatta_icons.py`. Ao mexer em
 `belaciavatta.html` e, junto, o `data-build` do `<html>` e o `BUILD` no topo do
 JS (os três iguais).
 
+# ☁️ Ciel
+
+Réplica do app da Bela Ciavatta pro Ciel (mesmas telas, abas, layout e
+funções), com paleta neutra e dados próprios. Fica em `ciel/` e abre em
+https://bananagoldrec-wq.github.io/Boogie-app/ciel/ (senha: `ciel`). Começa
+vazio: sem faixas, marcos ou compromissos de exemplo.
+
+Sincroniza pelo mesmo Firebase, na coleção `pato_settings`, em docs com o
+prefixo `ciel__` (o app só lê esses). Um branch `claude/...` que mexe só
+em `ciel/` é levado pro branch principal e publicado sozinho pelo workflow
+`ciel-publicar.yml`. Detalhes em `ciel/README.md` e `ciel/CLAUDE.md`;
+ícones: `python3 tools/make_ciel_icons.py`.
+
 # ✅ Tarefas
 
 Listas de tarefas simples, com visual de app da Apple (Lembretes). Abre em
