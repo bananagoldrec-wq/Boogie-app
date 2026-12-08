@@ -10,6 +10,8 @@ on:
   push:
     branches:
       - 'claude/**'
+      # o próprio branch principal já é publicado pelo pages.yml
+      - '!claude/disco-boogie-globe-app-fp48c2'
     paths:
       - 'ciel/**'
 
