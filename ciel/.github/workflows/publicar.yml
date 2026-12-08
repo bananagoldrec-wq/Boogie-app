@@ -1,0 +1,43 @@
+name: Levar mudanças pro main
+
+# Cada conversa com o Claude trabalha num branch "claude/...". Quando ele
+# envia (push), este workflow junta o branch no main e dispara a
+# publicação — a mudança aparece no mesmo link, sem configurar nada.
+# Se o merge der conflito, o workflow falha e nada é publicado.
+on:
+  push:
+    branches:
+      - 'claude/**'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: levar-pro-main
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Juntar o branch no main
+        run: |
+          git config user.name "ciel-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin "$GITHUB_REF_NAME"
+          git merge --no-edit "origin/$GITHUB_REF_NAME" -m "Publica $GITHUB_REF_NAME"
+          git push origin main
+
+      # push feito pelo GITHUB_TOKEN não dispara outros workflows: chama
+      # a publicação direto
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
