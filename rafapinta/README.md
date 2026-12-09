@@ -1,8 +1,9 @@
 # Rafa Pinta
 
 App de Rafa Pinta: demos, agenda, road map e to-do de cada faixa. É uma
-réplica do app do Ciel (mesmas telas, navegação e funções), com paleta
-própria e dados próprios.
+réplica do app do Ciel (mesmas telas, navegação e funções), com o visual
+da capa do disco *Rafa Pinta e a Nuvem* (ferrugem, preto e as letras creme
+pintadas à mão) e dados próprios.
 
 - **Link do app:** https://bananagoldrec-wq.github.io/Boogie-app/rafapinta/
 - **Senha:** `rafapinta`
@@ -64,9 +65,9 @@ GitHub Pages junto com os outros apps, no mesmo fluxo do Ciel:
 - `index.html`, `css/rafapinta.css`, `js/rafapinta.js`: o app.
 - `manifest.json`, `sw.js`, `icons/`: instalação como app.
 - `tools/teste-sincronizacao.js`: testa a sincronização entre dois aparelhos.
-- `../tools/make_rafapinta_icons.py`: gera os ícones
-  (`python3 tools/make_rafapinta_icons.py` na raiz do repositório, precisa
-  do Pillow; fonte Reenie Beanie, licença SIL OFL).
+- `tools/make_icons.py`: gera os ícones
+  (`python3 rafapinta/tools/make_icons.py` na raiz do repositório, precisa
+  do Pillow; fonte Amatic SC em `tools/fonts`, licença SIL OFL).
 
 Ao mexer em `js/rafapinta.js` ou `css/rafapinta.css`, suba o `?v=` deles no
 `index.html` e, junto, o `data-build` do `<html>` e o `BUILD` no topo do

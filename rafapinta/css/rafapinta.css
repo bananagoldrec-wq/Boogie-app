@@ -2,41 +2,42 @@
    Rafa Pinta · demos, agenda, road map e to-do
    Mesma estrutura, tipografia, tamanhos e espaçamentos do app da Bela
    Ciavatta (início com as abas, barras que abrem e fecham, painel
-   lateral, player embaixo). Só a identidade muda: paleta quente e
-   discreta — papel cru, tinta marrom-escura e um terracota de tinta.
+   lateral, player embaixo). A identidade vem da capa do disco "Rafa
+   Pinta e a Nuvem": ferrugem, preto e o creme das letras pintadas à
+   mão, com um grão de papel/xerox no topo e na entrada.
    ============================================================ */
 
 :root {
-  /* paleta quente: papel cru, marrom-escuro e um terracota de tinta */
-  --paper: #f5f2ee;
-  --card: #fbf9f6;
-  --soft: #ece6df;
-  --hair: #ddd5cc;
-  --ink: #262220;
-  --ink-dim: #81796f;
-  --band: #45372f;
-  --accent: #e6bfa6;
-  --accent-ink: #b0603c;
-  --mark: #6e4434;
-  --meta: #b0603c;
-  --warn: #b8913f;
+  /* paleta da capa: ferrugem, preto e o creme das letras */
+  --paper: #f4ece0;
+  --card: #fbf6ee;
+  --soft: #ebdfcd;
+  --hair: #dccdb7;
+  --ink: #1a1210;
+  --ink-dim: #7f6b5f;
+  --band: #973a1d;
+  --accent: #eadcc8;
+  --accent-ink: #973a1d;
+  --mark: #973a1d;
+  --meta: #973a1d;
+  --warn: #b8862f;
   --wine: var(--mark);
-  --ok: #5f7a63;
-  --late: #a3303f;
+  --ok: #66713d;
+  --late: #b3122e;
   --line: 1px solid var(--hair);
   --line-thin: 1px solid var(--hair);
   --radius: 12px;
   --font: "Archivo", system-ui, -apple-system, sans-serif;
   --serif: "Cormorant Garamond", Georgia, serif;
-  --hand: "Reenie Beanie", "Comic Sans MS", cursive;
+  --hand: "Amatic SC", "Arial Narrow", sans-serif;
   --script: "Mrs Saint Delafield", cursive;
-  /* etapas: do bege ao marrom-escuro, e verde-sálvia quando fica pronta */
-  --st-demo: #d3c9bd;
-  --st-arranjo: #deb196;
-  --st-gravacao: #cc8a66;
-  --st-mix: #ab6545;
-  --st-master: #74432f;
-  --st-pronta: #5f7a63;
+  /* etapas: do creme à ferrugem e ao quase-preto, e verde-oliva quando fica pronta */
+  --st-demo: #ddcfb9;
+  --st-arranjo: #d9a585;
+  --st-gravacao: #c06b45;
+  --st-mix: #973a1d;
+  --st-master: #4a1f12;
+  --st-pronta: #66713d;
   font-size: 16px;
 }
 
@@ -78,7 +79,7 @@ input, select, textarea {
 }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--ink); }
 input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ink); padding: 0; flex: none; }
-::placeholder { color: #b9b0a6; }
+::placeholder { color: #b8a894; }
 a { color: var(--ink); }
 [hidden] { display: none !important; }
 
@@ -91,7 +92,7 @@ a { color: var(--ink); }
   align-items: center;
   gap: 12px;
   padding: calc(12px + env(safe-area-inset-top)) 20px 12px;
-  background: rgba(251, 249, 246, 0.92);
+  background: rgba(251, 246, 238, 0.92);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-bottom: var(--line);
@@ -322,7 +323,7 @@ select.stage-select {
   overflow: hidden;
 }
 .cal-day:hover { background: var(--soft); }
-.cal-day.is-out { color: #cdc4ba; }
+.cal-day.is-out { color: #cfc1ad; }
 .cal-day.is-today .cal-num { background: var(--ink); color: var(--paper); }
 .cal-num { font-size: 0.82rem; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; font-variant-numeric: tabular-nums; }
 .cal-chip {
@@ -419,7 +420,7 @@ select.stage-select {
 .tgroup-foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 
 /* ── painel lateral ────────────────────────────────────── */
-.panel-backdrop { position: fixed; inset: 0; background: rgba(38, 34, 32, 0.2); z-index: 40; }
+.panel-backdrop { position: fixed; inset: 0; background: rgba(26, 18, 16, 0.2); z-index: 40; }
 .side-panel {
   position: fixed; top: 0; right: 0; bottom: 0;
   width: min(420px, 100%);
@@ -449,7 +450,7 @@ select.stage-select {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
   display: flex; align-items: center; gap: 14px;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  background: rgba(251, 249, 246, 0.95);
+  background: rgba(251, 246, 238, 0.95);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-top: var(--line);
@@ -490,7 +491,7 @@ body.has-player .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
 }
 
 /* ── cronograma (road map) ─────────────────────────────── */
-.rm-head span { text-transform: none; letter-spacing: 0; margin-left: 6px; color: #b9b0a6; }
+.rm-head span { text-transform: none; letter-spacing: 0; margin-left: 6px; color: #b8a894; }
 .rm-combinados {
   list-style: none; margin: 0 0 18px; padding: 12px 14px;
   background: var(--soft); border-radius: var(--radius);
@@ -545,8 +546,8 @@ input[type="checkbox"] { accent-color: var(--mark); }
 .demo.is-playing .play-btn { background: var(--mark); border-color: var(--mark); }
 .pl-toggle { background: var(--mark) !important; }
 .pl-seek input { accent-color: var(--mark); }
-.player-bar { background: rgba(245, 242, 238, 0.95); }
-.topbar { background: rgba(245, 242, 238, 0.92); }
+.player-bar { background: rgba(244, 236, 224, 0.95); }
+.topbar { background: rgba(244, 236, 224, 0.92); }
 
 .todo-time { flex: none; width: 92px; font-size: 0.78rem; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 
@@ -560,7 +561,7 @@ input[type="checkbox"] { accent-color: var(--mark); }
 /* arrastar itens do road map */
 .drag-handle {
   flex: none; width: 22px; margin-left: -6px; text-align: center;
-  color: #c2b9af; font-size: 0.9rem; letter-spacing: -2px; line-height: 1;
+  color: #c4b5a2; font-size: 0.9rem; letter-spacing: -2px; line-height: 1;
   cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
   padding: 8px 0;
 }
@@ -570,9 +571,39 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .drag-ghost {
   position: fixed; z-index: 300; pointer-events: none;
   background: var(--card); border-radius: 10px; padding: 6px 10px;
-  box-shadow: 0 10px 30px rgba(38, 34, 32, 0.2);
+  box-shadow: 0 10px 30px rgba(26, 18, 16, 0.2);
   opacity: 0.96;
 }
 .todo.drop-before { box-shadow: inset 0 2px 0 var(--mark); }
 .todo.drop-after { box-shadow: inset 0 -2px 0 var(--mark); }
 .ms.drop-into > .ms-bar { background: var(--soft); border-radius: 8px; }
+
+/* ── a capa: ferrugem com grão, letras creme pintadas à mão ── */
+:root {
+  /* grão de papel/xerox da capa (ruído em SVG, sem imagem externa) */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --rust-sky: linear-gradient(180deg, #a8431f 0%, #973a1d 55%, #7e331b 100%);
+}
+.hero-band, .login-gate {
+  background-color: var(--band);
+  background-image: var(--grain), var(--rust-sky);
+  background-size: 180px 180px, 100% 100%;
+}
+.hand-accent { font-weight: 700; }
+.brand-name { font-size: 1.9rem; letter-spacing: 0.02em; }
+.hero-title { font-size: clamp(3.6rem, 19vw, 5rem); line-height: 0.85; letter-spacing: 0.01em; }
+.hero-title .hand-accent { color: var(--accent); text-shadow: 0 1px 0 rgba(26, 18, 16, 0.25); }
+.hero-sub { color: rgba(234, 220, 200, 0.82); }
+body.is-home .tab { font-weight: 700; font-size: 2.3rem; letter-spacing: 0.02em; }
+.rm-head { font-weight: 700; font-size: 2.2rem; letter-spacing: 0.02em; }
+.demo-num { font-weight: 700; font-size: 1.5rem; }
+
+/* entrada: a capa inteira — ferrugem, nome em creme, botão preto */
+.login-gate { color: var(--accent); }
+.login-brand { font-size: 4.6rem; line-height: 0.85; margin-bottom: 36px; }
+.login-brand .hand-accent { color: var(--accent); }
+.login-gate label { color: rgba(234, 220, 200, 0.85); }
+.login-gate input { background: var(--accent); border-color: transparent; color: var(--ink); }
+.login-gate input:focus { border-color: var(--ink); }
+.login-gate .btn-primary { background: var(--ink); border-color: var(--ink); color: var(--accent); }
+.login-gate .error { color: var(--accent); font-weight: 500; }

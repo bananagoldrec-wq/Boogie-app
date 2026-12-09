@@ -40,9 +40,14 @@ Ciel (`ciel/`), que por sua vez replica o da Bela Ciavatta.
 
 ## Estilo
 
-- Mesmas fontes, tamanhos e espaçamentos do Ciel e da Bela Ciavatta; paleta
-  quente (papel cru, marrom-escuro e terracota; variáveis no topo de
-  `css/rafapinta.css`).
+- Mesmo layout, tamanhos e espaçamentos do Ciel e da Bela Ciavatta. A
+  identidade vem da capa do disco "Rafa Pinta e a Nuvem": ferrugem
+  (`#973a1d`), preto e o creme das letras (`#eadcc8`), com grão de
+  papel/xerox no topo e na tela de entrada. A letra à mão é a Amatic SC
+  (parecida com o título pintado da capa). Variáveis no topo de
+  `css/rafapinta.css` e o bloco "a capa" no fim dele.
+- Ícones: `python3 rafapinta/tools/make_icons.py` (precisa do Pillow;
+  fonte em `rafapinta/tools/fonts`).
 - Não presuma o gênero de quem é Rafa Pinta: nos textos, "de Rafa Pinta",
   sem artigo.
 - Textos em português, simples e diretos.
