@@ -426,6 +426,20 @@ em `ciel/` é levado pro branch principal e publicado sozinho pelo workflow
 `ciel-publicar.yml`. Detalhes em `ciel/README.md` e `ciel/CLAUDE.md`;
 ícones: `python3 tools/make_ciel_icons.py`.
 
+# 🎨 Rafa Pinta
+
+Réplica do app do Ciel pra Rafa Pinta (mesmas telas, abas, layout e
+funções), com paleta quente (papel cru, marrom-escuro e terracota) e dados
+próprios. Fica em `rafapinta/` e abre em
+https://bananagoldrec-wq.github.io/Boogie-app/rafapinta/ (senha:
+`rafapinta`). Começa vazio: sem faixas, marcos ou compromissos de exemplo.
+
+Sincroniza pelo mesmo Firebase, na coleção `pato_settings`, em docs com o
+prefixo `rafapinta__` (o app só lê esses). Um branch `claude/...` que mexe
+só em `rafapinta/` é levado pro branch principal e publicado sozinho pelo
+workflow `rafapinta-publicar.yml`. Detalhes em `rafapinta/README.md` e
+`rafapinta/CLAUDE.md`; ícones: `python3 tools/make_rafapinta_icons.py`.
+
 # ✅ Tarefas
 
 Listas de tarefas simples, com visual de app da Apple (Lembretes). Abre em
