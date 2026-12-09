@@ -607,3 +607,12 @@ body.is-home .tab { font-weight: 700; font-size: 2.3rem; letter-spacing: 0.02em;
 .login-gate input:focus { border-color: var(--ink); }
 .login-gate .btn-primary { background: var(--ink); border-color: var(--ink); color: var(--accent); }
 .login-gate .error { color: var(--accent); font-weight: 500; }
+
+/* ── set list: só os nomes, numerados ──────────────────── */
+.setlist { list-style: none; margin: 20px 0 0; padding: 0; border-top: var(--line); }
+.song { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: var(--line); }
+.song-num { flex: none; width: 1.6em; text-align: right; font-family: var(--hand); font-weight: 700; font-size: 1.6rem; line-height: 1; color: var(--accent-ink); }
+.song-title { flex: 1; min-width: 0; font-size: 1.05rem; font-weight: 500; border: none; background: none; padding: 6px 0; border-radius: 0; }
+.song-title:focus { border-color: transparent; border-bottom: 1px solid var(--ink); }
+.song .mini.danger { opacity: 0.55; }
+.song .mini.danger:hover { opacity: 1; }

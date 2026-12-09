@@ -33,13 +33,15 @@ anônimo próprio e todos leem e editam os mesmos dados.
   etapa (Demo → Arranjo → Gravação → Mix → Master → Pronta).
 - **To-do**: uma lista por faixa, com a etapa, tarefas, notas e um
   checklist padrão. Tarefa com dia aparece na agenda.
+- **Set list**: só os nomes das músicas, numerados na ordem em que entram.
+  Toque no nome pra corrigir; × tira do set list.
 
 ## Onde ficam os dados
 
 Tudo sincroniza pelo Firestore (mesmo projeto Firebase dos apps do Ciel e
 da Bela Ciavatta), na coleção `pato_settings`, em docs com o prefixo
 `rafapinta__` (`rafapinta__events__…`, `rafapinta__tracks__…`,
-`rafapinta__milestones__…`). Não encosta nos dados do Ciel (`ciel__`) nem
+`rafapinta__milestones__…`, `rafapinta__setlist__…`). Não encosta nos dados do Ciel (`ciel__`) nem
 nos da Bela (`bc__`). O que uma pessoa muda aparece pras outras em poucos
 segundos. Sem internet, o app segue salvando no aparelho e envia quando a
 conexão volta (a bolinha no topo fica verde quando está sincronizado).

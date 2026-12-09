@@ -4,7 +4,8 @@
    coleção pato_settings (veja HOST_COLLECTION) como "rafapinta__<tipo>__<id>":
    - tracks:     as faixas (ordem, etapa, áudio, to-do, notas);
    - events:     compromissos da agenda (estúdio, ensaio, entrega...);
-   - milestones: os marcos do road map.
+   - milestones: os marcos do road map;
+   - setlist:    as músicas do set list (só o nome e a ordem).
    O app começa vazio: sem faixas, marcos ou compromissos de exemplo.
    Apagar um registro remove o doc da nuvem. */
 
@@ -14,7 +15,7 @@
   /* BUILD tem que ser igual ao data-build do index.html: suba os
      dois juntos com o ?v=. Se o HTML velho carregar o JS novo (cache),
      recarrega uma vez em vez de travar. */
-  const BUILD = "2";
+  const BUILD = "3";
   const ICON_PLAY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 4.9v14.2a.9.9 0 0 0 1.4.8l11-7.1a.9.9 0 0 0 0-1.6l-11-7.1A.9.9 0 0 0 7 4.9Z"/></svg>';
   const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
   if (document.documentElement.dataset.build !== BUILD) {
@@ -102,13 +103,14 @@
   const today = new Date();
   const todayKey = keyFromDate(today);
   let view = { year: today.getFullYear(), month: today.getMonth() + 1 };
-  const COLS = ["tracks", "events", "milestones"];
-  const emptyCols = () => ({ tracks: {}, events: {}, milestones: {} });
+  const COLS = ["tracks", "events", "milestones", "setlist"];
+  const emptyCols = () => ({ tracks: {}, events: {}, milestones: {}, setlist: {} });
   let stored = emptyCols();
   let pending = emptyCols();
   let tracks = {};
   let events = {};
   let milestones = {};
+  let setlist = {};
   let currentTab = "";
   let todoFilter = "abertos";
   let activeDayKey = null;
@@ -134,6 +136,8 @@
       else ms[id] = { ...(ms[id] || {}), ...m };
     });
     milestones = ms;
+    setlist = {};
+    Object.entries(stored.setlist || {}).forEach(([id, s]) => { if (s && !s.deleted) setlist[id] = s; });
   }
 
   /* ── armazenamento: nuvem com reserva no aparelho ───────── */
@@ -437,6 +441,7 @@
     safe("upcoming", renderUpcoming);
     safe("roadmap", renderRoadmap);
     safe("todo", renderTodo);
+    safe("setlist", renderSetlist);
     safe("day", () => { if (!dayPanel.hidden && activeDayKey) renderDayItems(); });
     safe("sync", renderSync);
     safe("player", syncPlayerBar);
@@ -1715,6 +1720,54 @@
     renderTodo();
   }));
 
+  /* ══ SET LIST ══════════════════════════════════════════ */
+  /* Só os nomes das músicas, na ordem em que entraram. Cada música é um
+     doc "rafapinta__setlist__<id>" com { titulo, ordem }. */
+  const setlistEl = document.getElementById("setlist-list");
+  const songInput = document.getElementById("s-titulo");
+
+  function setlistOrder() {
+    return Object.entries(setlist).sort(([, a], [, b]) => (a.ordem || 0) - (b.ordem || 0));
+  }
+
+  function renderSetlist() {
+    const list = setlistOrder();
+    setlistEl.innerHTML = list.length
+      ? list.map(([id, s], i) => `<li class="song" data-id="${esc(id)}">
+          <span class="song-num">${i + 1}</span>
+          <input class="song-title" type="text" value="${esc(s.titulo)}" data-act="rename" aria-label="Nome da música" />
+          <button class="mini danger" type="button" data-act="delete" aria-label="Tirar do set list">×</button>
+        </li>`).join("")
+      : `<li class="empty">Nenhuma música ainda. Escreva o nome acima e toque em Adicionar.</li>`;
+  }
+
+  async function addSong() {
+    const titulo = songInput.value.trim();
+    if (!titulo) { songInput.focus(); return; }
+    const ordem = Object.values(setlist).reduce((mx, s) => Math.max(mx, s.ordem || 0), 0) + 1;
+    songInput.value = "";
+    await write({ setlist: { [newId("s")]: { titulo, ordem } } });
+  }
+  document.getElementById("s-add").addEventListener("click", addSong);
+  songInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addSong(); });
+
+  setlistEl.addEventListener("click", (e) => {
+    const row = e.target.closest(".song");
+    if (!row || !e.target.closest('[data-act="delete"]') || !setlist[row.dataset.id]) return;
+    if (window.confirm(`Tirar "${setlist[row.dataset.id].titulo}" do set list?`)) write({ setlist: { [row.dataset.id]: null } });
+  });
+  setlistEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.dataset.act === "rename") e.target.blur();
+  });
+  setlistEl.addEventListener("change", (e) => {
+    const row = e.target.closest(".song");
+    if (!row || e.target.dataset.act !== "rename" || !setlist[row.dataset.id]) return;
+    const id = row.dataset.id;
+    const v = e.target.value.trim();
+    if (!v) { e.target.value = setlist[id].titulo; return; }
+    if (v !== setlist[id].titulo) write({ setlist: { [id]: { ...setlist[id], titulo: v } } });
+  });
+
   /* ── login ─────────────────────────────────────────────── */
   const loginGate = document.getElementById("login-gate");
   const loginForm = document.getElementById("login-form");
@@ -1765,7 +1818,7 @@
 
   /* ── início ────────────────────────────────────────────── */
   const hashTab = location.hash.replace("#", "");
-  setTab(["demos", "calendario", "roadmap", "todo"].includes(hashTab) ? hashTab : "");
+  setTab(["demos", "calendario", "roadmap", "todo", "setlist"].includes(hashTab) ? hashTab : "");
   if (isUnlocked()) startApp();
   else {
     loginGate.hidden = false;

@@ -24,7 +24,8 @@ Ciel (`ciel/`), que por sua vez replica o da Bela Ciavatta.
 ## Dados
 
 - Firestore do projeto `frisson-agenda`, coleção `pato_settings`, docs
-  `rafapinta__<tracks|events|milestones>__<id>`. Login anônimo; a trava de
+  `rafapinta__<tracks|events|milestones|setlist>__<id>` (set list: um doc
+  por música, `{ titulo, ordem }`). Login anônimo; a trava de
   senha (`APP_PASSWORD = "rafapinta"`) é só pra visitante casual.
 - A coleção é compartilhada com outros apps do dono (a Bela Ciavatta usa
   `bc__`, o Ciel usa `ciel__`, o Pato usa `templates`). Nunca leia, grave
@@ -47,7 +48,8 @@ Ciel (`ciel/`), que por sua vez replica o da Bela Ciavatta.
   (parecida com o título pintado da capa). Variáveis no topo de
   `css/rafapinta.css` e o bloco "a capa" no fim dele.
 - Ícones: `python3 rafapinta/tools/make_icons.py` (precisa do Pillow;
-  fonte em `rafapinta/tools/fonts`).
+  fonte em `rafapinta/tools/fonts`). O `tools/make_rafapinta_icons.py` da
+  raiz é o gerador antigo (marrom/terracota): não use.
 - Não presuma o gênero de quem é Rafa Pinta: nos textos, "de Rafa Pinta",
   sem artigo.
 - Textos em português, simples e diretos.
