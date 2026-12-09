@@ -33,8 +33,9 @@ anônimo próprio e todos leem e editam os mesmos dados.
   etapa (Demo → Arranjo → Gravação → Mix → Master → Pronta).
 - **To-do**: uma lista por faixa, com a etapa, tarefas, notas e um
   checklist padrão. Tarefa com dia aparece na agenda.
-- **Set list**: só os nomes das músicas, numerados na ordem em que entram.
-  Toque no nome pra corrigir; × tira do set list.
+- **Set list**: os nomes das músicas, numerados na ordem em que entram,
+  cada um com uma anotação livre embaixo (toque em "+ anotação"). Toque no
+  nome pra corrigir; × tira do set list.
 
 ## Onde ficam os dados
 

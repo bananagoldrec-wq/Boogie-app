@@ -25,7 +25,7 @@ Ciel (`ciel/`), que por sua vez replica o da Bela Ciavatta.
 
 - Firestore do projeto `frisson-agenda`, coleção `pato_settings`, docs
   `rafapinta__<tracks|events|milestones|setlist>__<id>` (set list: um doc
-  por música, `{ titulo, ordem }`). Login anônimo; a trava de
+  por música, `{ titulo, ordem, nota }`). Login anônimo; a trava de
   senha (`APP_PASSWORD = "rafapinta"`) é só pra visitante casual.
 - A coleção é compartilhada com outros apps do dono (a Bela Ciavatta usa
   `bc__`, o Ciel usa `ciel__`, o Pato usa `templates`). Nunca leia, grave

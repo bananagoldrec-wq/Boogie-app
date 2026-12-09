@@ -5,7 +5,7 @@
    - tracks:     as faixas (ordem, etapa, áudio, to-do, notas);
    - events:     compromissos da agenda (estúdio, ensaio, entrega...);
    - milestones: os marcos do road map;
-   - setlist:    as músicas do set list (só o nome e a ordem).
+   - setlist:    as músicas do set list (nome, ordem e uma anotação livre).
    O app começa vazio: sem faixas, marcos ou compromissos de exemplo.
    Apagar um registro remove o doc da nuvem. */
 
@@ -15,7 +15,7 @@
   /* BUILD tem que ser igual ao data-build do index.html: suba os
      dois juntos com o ?v=. Se o HTML velho carregar o JS novo (cache),
      recarrega uma vez em vez de travar. */
-  const BUILD = "3";
+  const BUILD = "4";
   const ICON_PLAY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 4.9v14.2a.9.9 0 0 0 1.4.8l11-7.1a.9.9 0 0 0 0-1.6l-11-7.1A.9.9 0 0 0 7 4.9Z"/></svg>';
   const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
   if (document.documentElement.dataset.build !== BUILD) {
@@ -433,7 +433,12 @@
 
   function renderAll(force) {
     rebuild();
-    if (!force && typing()) { renderDeferred = true; return; }
+    if (!force && typing()) {
+      renderDeferred = true;
+      // o set list se atualiza sem mexer no campo em que a pessoa escreve
+      safe("setlist", renderSetlist);
+      return;
+    }
     if (rmDrag) { renderDeferred = true; return; }
     safe("hero", renderHero);
     safe("demos", renderDemos);
@@ -1721,25 +1726,73 @@
   }));
 
   /* ══ SET LIST ══════════════════════════════════════════ */
-  /* Só os nomes das músicas, na ordem em que entraram. Cada música é um
-     doc "rafapinta__setlist__<id>" com { titulo, ordem }. */
+  /* Os nomes das músicas, na ordem em que entraram, cada uma com uma
+     anotação livre embaixo. Cada música é um doc "rafapinta__setlist__<id>"
+     com { titulo, ordem, nota }. */
   const setlistEl = document.getElementById("setlist-list");
   const songInput = document.getElementById("s-titulo");
 
+  // enquanto a lista é refeita, o campo que some dispara "change": ignora
+  let rebuildingSetlist = false;
+
   function setlistOrder() {
-    return Object.entries(setlist).sort(([, a], [, b]) => (a.ordem || 0) - (b.ordem || 0));
+    // empate (dois aparelhos adicionando ao mesmo tempo): o id começa com a
+    // hora em que a música entrou, então a mais antiga fica na frente
+    return Object.entries(setlist).sort(([ia, a], [ib, b]) => (a.ordem || 0) - (b.ordem || 0) || (ia < ib ? -1 : ia > ib ? 1 : 0));
   }
 
+  /* Se as músicas são as mesmas e na mesma ordem, só atualiza os textos
+     (sem mexer no campo em que a pessoa está), pra não perder o toque de
+     quem passa direto de uma anotação pra outra. Se mudou a lista, refaz
+     tudo e devolve o foco pro mesmo campo. */
   function renderSetlist() {
     const list = setlistOrder();
-    setlistEl.innerHTML = list.length
+    const shown = [...setlistEl.querySelectorAll(".song")].map((li) => li.dataset.id);
+    const active = document.activeElement;
+    if (list.length && shown.length === list.length && list.every(([id], i) => shown[i] === id)) {
+      list.forEach(([, s], i) => {
+        const li = setlistEl.children[i];
+        li.querySelector(".song-num").textContent = i + 1;
+        const t = li.querySelector(".song-title"), n = li.querySelector(".song-note");
+        if (t !== active && t.value !== s.titulo) t.value = s.titulo;
+        if (n !== active && n.value !== (s.nota || "")) { n.value = s.nota || ""; growNote(n); }
+      });
+      return;
+    }
+    const keep = active && setlistEl.contains(active) && active.dataset.act
+      ? { id: active.closest(".song").dataset.id, act: active.dataset.act, v: active.value, a: active.selectionStart, b: active.selectionEnd }
+      : null;
+    rebuildingSetlist = true;
+    try {
+      setlistEl.innerHTML = list.length
       ? list.map(([id, s], i) => `<li class="song" data-id="${esc(id)}">
           <span class="song-num">${i + 1}</span>
-          <input class="song-title" type="text" value="${esc(s.titulo)}" data-act="rename" aria-label="Nome da música" />
+          <div class="song-main">
+            <input class="song-title" type="text" value="${esc(s.titulo)}" data-act="rename" aria-label="Nome da música" />
+            <textarea class="song-note" data-act="note" rows="1" placeholder="+ anotação" aria-label="Anotação da música">${esc(s.nota || "")}</textarea>
+          </div>
           <button class="mini danger" type="button" data-act="delete" aria-label="Tirar do set list">×</button>
         </li>`).join("")
       : `<li class="empty">Nenhuma música ainda. Escreva o nome acima e toque em Adicionar.</li>`;
+    } finally {
+      rebuildingSetlist = false;
+    }
+    setlistEl.querySelectorAll(".song-note").forEach(growNote);
+    const back = keep && setlistEl.querySelector(`.song[data-id="${CSS.escape(keep.id)}"] [data-act="${keep.act}"]`);
+    if (back) {
+      back.value = keep.v; // o que ainda não foi salvo
+      if (keep.act === "note") growNote(back);
+      back.focus();
+      try { back.setSelectionRange(keep.a, keep.b); } catch (err) {}
+    }
   }
+
+  // a anotação cresce com o texto (sem barra de rolagem)
+  function growNote(el) {
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }
+  setlistEl.addEventListener("input", (e) => { if (e.target.dataset.act === "note") growNote(e.target); });
 
   async function addSong() {
     const titulo = songInput.value.trim();
@@ -1759,10 +1812,19 @@
   setlistEl.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && e.target.dataset.act === "rename") e.target.blur();
   });
-  setlistEl.addEventListener("change", (e) => {
+  // salva quando sai do campo, se o texto mudou (vale também pro texto
+  // devolvido ao campo depois de a lista ser refeita)
+  setlistEl.addEventListener("focusout", (e) => {
+    if (rebuildingSetlist) return;
     const row = e.target.closest(".song");
-    if (!row || e.target.dataset.act !== "rename" || !setlist[row.dataset.id]) return;
+    if (!row || !setlist[row.dataset.id]) return;
     const id = row.dataset.id;
+    if (e.target.dataset.act === "note") {
+      const nota = e.target.value.trim();
+      if (nota !== (setlist[id].nota || "")) write({ setlist: { [id]: { ...setlist[id], nota } } });
+      return;
+    }
+    if (e.target.dataset.act !== "rename") return;
     const v = e.target.value.trim();
     if (!v) { e.target.value = setlist[id].titulo; return; }
     if (v !== setlist[id].titulo) write({ setlist: { [id]: { ...setlist[id], titulo: v } } });
