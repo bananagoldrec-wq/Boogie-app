@@ -15,7 +15,7 @@
   /* BUILD tem que ser igual ao data-build do belaciavatta.html: suba os
      dois juntos com o ?v=. Se o HTML velho carregar o JS novo (cache),
      recarrega uma vez em vez de travar. */
-  const BUILD = "17";
+  const BUILD = "18";
   const ICON_PLAY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 4.9v14.2a.9.9 0 0 0 1.4.8l11-7.1a.9.9 0 0 0 0-1.6l-11-7.1A.9.9 0 0 0 7 4.9Z"/></svg>';
   const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
   if (document.documentElement.dataset.build !== BUILD) {
@@ -88,81 +88,61 @@
     "ISRC e metadados",
   ];
 
-  /* Road map: "PONTO DE PARTIDA — cronograma de finalização V2 (10/11)".
-     Cada semana é uma etapa com checklist; os itens são agrupados por dia
-     ou por tipo, e tarefa que cobre várias faixas vira um item por faixa.
-     Siglas por extenso: PP = Ponto de Partida, TJN = Tem Jeito Não,
-     APD = Adeus Por Despedida. As versões anteriores (V1 de 7 semanas e a
-     agenda de 9 a 12/11) ficam em OLD_SEED_MS pra não voltarem. */
-  const RM_TITULO = "Cronograma de finalização";
-  const RM_SUB = "V2 · 10/11";
+  /* Road map: "FINALIZAÇÃO - Ponto de Partida", a programação diária da
+     planilha da Bela (semanas de 7, 14 e 21/12). Cada semana é uma etapa;
+     cada atividade é um item com o horário e já vai pra agenda do dia
+     (dia + hora de início). Horários seguidos com a mesma atividade viram
+     um item só. Versões anteriores ficam em OLD_SEED_MS. */
+  const RM_TITULO = "Programação diária";
+  const RM_SUB = "7 a 27/12";
   const RM_COMBINADOS = [];
-  const cada = (grupo, faixas, fmt) => faixas.map((f) => [grupo, fmt ? fmt(f) : f]);
   const SEED_MILESTONES = {
-    "rm2-s1": {
-      titulo: "Semana 1", inicio: "2026-11-10", data: "2026-11-13",
+    "rm3-s1": {
+      titulo: "Semana de 7/12", inicio: "2026-12-07", data: "2026-12-13",
       passos: [
-        ["ter 10/11", "Ponto de Partida pra mix"],
-        ["ter 10/11", "Olhar Tem Jeito Não com violão novo"],
-        ["ter 10/11", "Stems Tem Jeito Não"],
-        ["qua 11/11", "Bela: entender terapia"],
-        ["qua 11/11", "Gritinhos e áudio negadeza — Amor1x"],
-        ["qua 11/11", "Beno: Amor1x mix"],
-        ["qua 11/11", "Dudu: fechar arranjo Uma"],
-        ["qua 11/11", "Bela: melodia de contraponto Cartola"],
-        ["qui 12/11", "Guia intro Moço"],
-        ["qui 12/11", "Beno manda Moço pra mix"],
-        ["qui 12/11", "Dudu: fechar arranjo Cartola"],
-        ["sex 13/11", "Guias + beat — Uma"],
-        ["sex 13/11", "Guias + beat — Cartola"],
-        ["sex 13/11", "Confirmar gravações da semana que vem (Laila + Jotape + Frigideira + Chermont)"],
+        ["qua 9/12", "Percussões — Beno — Cartola", "2026-12-09", "10:30", "10h30–12h30"],
+        ["qua 9/12", "Preparar baixo", "2026-12-09", "12:30", "12h30–13h00"],
+        ["qua 9/12", "Baixo — Beno — Tem Jeito Não", "2026-12-09", "13:00", "13h00–15h00"],
+        ["qua 9/12", "Baixo — Beno — Uma", "2026-12-09", "15:00", "15h00–16h30"],
+        ["qua 9/12", "Edições — Beno e Bela", "2026-12-09", "16:30", "16h30–18h00"],
+        ["qui 10/12", "Percussões — Beno — Uma", "2026-12-10", "10:30", "10h30–12h30"],
+        ["qui 10/12", "Sopros — Frigideira — Cartola", "2026-12-10", "13:00", "13h00–16h00"],
+        ["sex 11/12", "Voz — Chermont — Moço", "2026-12-11", "11:00", "11h00–12h30"],
+        ["sex 11/12", "Voz — Chermont — Romance", "2026-12-11", "12:30", "12h30–14h00"],
+        ["sex 11/12", "Backing vocal — Beno — Nada", "2026-12-11", "14:30", "14h30–15h30"],
+        ["sex 11/12", "Backing vocal — Beno — Romance", "2026-12-11", "15:30", "15h30–16h30"],
+        ["dom 13/12", "Violão — Frigideira — Uma", "2026-12-13", "10:00", "10h00–11h30"],
+        ["dom 13/12", "Violão — Frigideira — Tem Jeito Não", "2026-12-13", "11:30", "11h30–13h30"],
+        ["dom 13/12", "Violão e voz — Frigideira — Adeus Por Despedida", "2026-12-13", "13:30", "13h30–15h00"],
       ],
     },
-    "rm2-s2": {
-      titulo: "Semana 2", inicio: "2026-11-16", data: "2026-11-20",
+    "rm3-s2": {
+      titulo: "Semana de 14/12", inicio: "2026-12-14", data: "2026-12-20",
       passos: [
-        ["seg 16/11", "Adaptar arranjo Tem Jeito Não (Dudu e Bela)"],
-        ["Encaixar", "Gravar cavaco — Cartola (Bela fechando com Laila + Frigideira)"],
-        ...cada("Gravar no Chermont", ["Voz Romance", "Intro Moço valendo", "Guarnicê"]),
-        ["Encaixar", "Comp + afinar voz Romance"],
-        ["Encaixar", "Gravar bateria Tem Jeito Não"],
+        ["seg 14/12", "Palmas — Beno — Guarnicê", "2026-12-14", "13:00", "13h00–14h30"],
+        ["seg 14/12", "Percussões — Beno — Guarnicê", "2026-12-14", "14:30", "14h30–16h00"],
+        ["seg 14/12", "Teclado — Beno — Uma", "2026-12-14", "16:00", "16h00–18h30"],
+        ["ter 15/12", "Edições — Dudu e Beno", "2026-12-15", "10:00", "10h00–18h30"],
+        ["qua 16/12", "Edições — Dudu e Beno", "2026-12-16", "10:00", "10h00–18h30"],
+        ["qui 17/12", "Edições — Dudu e Beno", "2026-12-17", "10:00", "10h00–18h30"],
+        ["sex 18/12", "Edições — Bela, Dudu e Beno", "2026-12-18", "10:00", "10h00–12h30"],
+        ["sex 18/12", "Voz — Chermont — Cartola", "2026-12-18", "13:00", "13h00–15h00"],
+        ["sex 18/12", "Voz — Chermont — Uma", "2026-12-18", "15:00", "15h00–17h00"],
       ],
-      obs: "Sem Beno nesta semana.\nNo Chermont, além dessas, o que mais couber (…).",
     },
-    "rm2-s3": {
-      titulo: "Semana 3", inicio: "2026-11-23", data: "2026-11-27",
+    "rm3-s3": {
+      titulo: "Semana de 21/12", inicio: "2026-12-21", data: "2026-12-27",
       passos: [
-        ...cada("Encaixar no Beno", ["Uma", "Cartola"], (f) => `Gravar percs Bela — ${f}`),
-        ["Encaixar no Beno", "BV Romance"],
-        ["Encaixar no Beno", "Corinhos Nada + mix"],
-        ["Combinados", "Confirmar gravações da semana que vem"],
+        ["seg 21/12", "Cavaco — Frigideira — Cartola", "2026-12-21", "10:00", "10h00–13h00"],
+        ["seg 21/12", "Beno: edições", "2026-12-21", "14:00", "14h00–18h00"],
+        ["ter 22/12", "Voz — Chermont — Guarnicê", "2026-12-22", "10:00", "10h00–12h00"],
+        ["ter 22/12", "Beno: arquivos no Drive", "2026-12-22", "13:00", "13h00–17h30"],
+        ["qua 23/12", "Edições e fechamento do ano — Bela, Dudu e Beno", "2026-12-23", "10:00", "10h00–17h00"],
       ],
-      obs: "Beno a partir do dia 25.",
     },
-    "rm2-s4": {
-      titulo: "Semana 4", inicio: "2026-11-30", data: "2026-12-04",
-      passos: [
-        ...cada("Violão (Quinto, início de dezembro)", ["Uma", "Cartola", "Adeus Por Despedida", "Tem Jeito Não"]),
-        ...cada("Sopros (Dudu Santana / nova, Dudu Rz, Moises)", ["Uma", "Cartola", "Tem Jeito Não"]),
-        ["Baixo + teclado", "Baixo (Giordano? Pablo Arruda? Alana?) + teclado (Dalbó) — Uma, no Beno"],
-        ["Encaixar", "Baixo e bateria — Tem Jeito Não"],
-        ["Encaixar", "Cavaco — Uma (???)"],
-        ["Encaixar", "Coro/BV — Uma (???)"],
-        ...cada("Encaixar · voz final", ["Uma", "Guarnicê", "Cartola"]),
-        ["Afinação", "Afinar sopros e vozes"],
-      ],
-      obs: "Bela não trabalha dia 30.\nBeno viaja de 2/12 a 7/12.\nViolão: vinda do Quinto no início de dezembro — esperando ele confirmar horários pra bater com a Frigi.",
-    },
-    "rm2-depois": {
-      titulo: "Depois · edits, mix…",
-      passos: [],
-    },
-    "rm2-meta-prod": { titulo: "META · Produção pronta — 2026", meta: true },
-    "rm2-meta-mix": { titulo: "META · Mix pronta — janeiro", meta: true },
-    "rm2-meta-master": { titulo: "META · Master — ?", meta: true },
   };
   Object.entries(SEED_MILESTONES).forEach(([id, m], i) => {
-    m.passos = (m.passos || []).map(([g, t], k) => ({ id: `${id}-${k + 1}`, g, t, feito: false }));
+    m.passos = (m.passos || []).map(([g, t, dia, hora, h], k) => ({ id: `${id}-${k + 1}`, g, t, dia: dia || "", hora: hora || "", h: h || "", feito: false }));
     Object.assign(m, { status: "aberto", obs: "", data: "", ordem: i + 1, ...m });
   });
   // marcos de versões anteriores (genéricos e o cronograma V1 de 7
@@ -171,6 +151,7 @@
     "ms-repertorio", "ms-preproducao", "ms-gravacao", "ms-mix", "ms-master", "ms-arte", "ms-distribuicao", "ms-divulgacao", "ms-lancamento",
     "rm-s1", "rm-s2", "rm-s3", "rm-s4", "rm-s5", "rm-s6", "rm-s7", "rm-meta-mix", "rm-meta-master", "rm-meta-limite",
     "rm-d-0911", "rm-d-1011", "rm-d-1111", "rm-d-1211",
+    "rm2-s1", "rm2-s2", "rm2-s3", "rm2-s4", "rm2-depois", "rm2-meta-prod", "rm2-meta-mix", "rm2-meta-master",
   ]);
 
   /* Faixas que já vêm no app: os bounces da pasta BOUNCES no Google Drive
@@ -1263,14 +1244,17 @@
     const dia = document.getElementById("tk-dia").value;
     const hora = dia ? document.getElementById("tk-hora").value : "";
     if (!t) { showToast("Escreva a tarefa."); return; }
-    await updateTask(src, pid, iid, { t, dia, hora, feito: document.getElementById("tk-feito").checked });
+    const antes = taskListOf(src, pid).find((it) => it.id === iid) || {};
+    const patch = { t, dia, hora, feito: document.getElementById("tk-feito").checked };
+    if (antes.dia !== dia || antes.hora !== hora) patch.h = "";
+    await updateTask(src, pid, iid, patch);
     showToast(dia ? `Na agenda: ${whenLabel({ dia, hora })}.` : "Tarefa salva.");
     closePanels();
   });
   document.getElementById("tk-clear").addEventListener("click", async () => {
     if (!activeTask) return;
     const { src, pid, iid } = activeTask;
-    await updateTask(src, pid, iid, { dia: "", hora: "" });
+    await updateTask(src, pid, iid, { dia: "", hora: "", h: "" });
     showToast("Tirada da agenda.");
     closePanels();
   });
@@ -1410,7 +1394,7 @@
               <span class="drag-handle" data-drag aria-label="Arrastar" title="Arrastar pra outra posição ou semana">⋮⋮</span>
               <input type="checkbox" data-act="check" ${x.feito ? "checked" : ""} aria-label="Feito" />
               ${x.h ? `<span class="todo-time">${esc(x.h)}</span>` : ""}
-              <button type="button" class="todo-text todo-open" data-act="edit-task">${esc(x.t)}${x.dia ? `<span class="todo-when">${esc(whenLabel(x))}</span>` : ""}</button>
+              <button type="button" class="todo-text todo-open" data-act="edit-task">${esc(x.t)}${x.dia && !x.h ? `<span class="todo-when">${esc(whenLabel(x))}</span>` : ""}</button>
               <button class="mini danger" type="button" data-act="del-passo" aria-label="Apagar item">×</button>
             </div>`).join("")}`).join("")}
           ${m.obs ? `<div class="ms-obs">${esc(m.obs).replace(/\n/g, "<br />")}</div>` : ""}

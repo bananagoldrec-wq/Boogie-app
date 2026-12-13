@@ -15,6 +15,17 @@
     ["Burocracia", "brown"],
     ["Santa Teresa", "green"],
     ["Imóveis", "teal"],
+    ["Saúde física", "red", [
+      "Marcar consulta com dermatologista",
+      "Marcar consulta com dentista",
+    ]],
+    ["Estúdio em casa", "indigo", [
+      "Consertar o mixer",
+      "Consertar a interface de áudio",
+      "Comprar cabos RCA",
+      "Comprar cabos P10",
+      "Comprar uma régua com filtro de linha para os equipamentos do estúdio",
+    ]],
   ];
   // listas que já vinham no app antes de ganhar a lista "seeded"
   const FIRST_DEFAULTS = ["Casa", "Banana Gold", "Produção Musical", "DJ"];
@@ -23,9 +34,39 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
   /* ---------- estado ---------- */
+  // compara nomes sem ligar pra maiúsculas, acentos e espaços
+  const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/\s+/g, " ").trim();
+
+  /* Listas e tarefas padrão entram uma vez só em cada aparelho (anotadas em
+     state.seeded). Se a lista já existe, usa ela; tarefa com o mesmo texto não
+     é duplicada; e o que a pessoa apagar não volta. */
+  function seedDefaults(s) {
+    if (!Array.isArray(s.seeded)) s.seeded = FIRST_DEFAULTS.slice();
+    const findList = (name) => s.lists.find((l) => norm(l.name) === norm(name));
+    DEFAULT_LISTS.forEach(([name, color, items = []]) => {
+      if (!s.seeded.includes(name)) {
+        s.seeded.push(name);
+        if (!findList(name)) s.lists.push({ id: uid(), name, color, items: [] });
+      }
+      const list = findList(name);
+      items.forEach((text) => {
+        const key = name + "::" + text;
+        if (s.seeded.includes(key)) return;
+        s.seeded.push(key);
+        if (!list || list.items.some((i) => norm(i.text) === norm(text))) return;
+        const firstDone = list.items.findIndex((i) => i.done);
+        const at = firstDone === -1 ? list.items.length : firstDone;
+        list.items.splice(at, 0, { id: uid(), text, done: false });
+      });
+    });
+    return s;
+  }
+
   function freshState() {
-    const lists = DEFAULT_LISTS.map(([name, color]) => ({ id: uid(), name, color, items: [] }));
-    return { lists, active: lists[0].id, doneCollapsed: false, seeded: DEFAULT_LISTS.map(([n]) => n) };
+    const s = seedDefaults({ lists: [], seeded: [], doneCollapsed: false });
+    s.active = s.lists[0].id;
+    return s;
   }
 
   function load() {
@@ -37,20 +78,11 @@
           // listas antigas (sem cor): usa a cor padrão pelo nome, ou a próxima da roda
           s.lists.forEach((l, i) => {
             if (!COLORS.includes(l.color)) {
-              const def = DEFAULT_LISTS.find(([n]) => n === l.name);
+              const def = DEFAULT_LISTS.find(([n]) => norm(n) === norm(l.name));
               l.color = def ? def[1] : COLORS[i % COLORS.length];
             }
           });
-          // listas padrão novas aparecem uma vez; se apagar, não voltam
-          if (!Array.isArray(s.seeded)) s.seeded = FIRST_DEFAULTS.slice();
-          DEFAULT_LISTS.forEach(([name, color]) => {
-            if (s.seeded.includes(name)) return;
-            s.seeded.push(name);
-            if (!s.lists.some((l) => l.name === name)) {
-              s.lists.push({ id: uid(), name, color, items: [] });
-            }
-          });
-          return s;
+          return seedDefaults(s);
         }
       }
     } catch (_) {}
@@ -62,6 +94,7 @@
   function save() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (_) {}
   }
+  save(); // grava já o que entrou de padrão, pra não semear de novo
 
   const activeList = () =>
     state.lists.find((l) => l.id === state.active) || state.lists[0];
@@ -442,7 +475,7 @@
      O app na tela inicial do iPhone às vezes segura uma cópia antiga. Ao abrir
      (e ao voltar pro app), pergunta ao servidor qual é a versão publicada e,
      se for outra, recarrega. BUILD tem que ser igual ao data-build do HTML. */
-  const BUILD = "5";
+  const BUILD = "6";
   $("build").textContent = "v" + BUILD;
 
   let checking = false;
