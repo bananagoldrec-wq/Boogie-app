@@ -20,7 +20,8 @@ import { createImpossibleCity, createMagneticBallet } from './bauhaus-scenes.js'
 import { createFestaPoster } from './festa-cartaz.js';
 import { createPortalTunnel, createInfiniteLoom, createLightModulator } from './bauhaus-infinito.js';
 import { createCrossing } from './cruzamento.js';
-import { createTriadicBallet, createPointLine, createAlbersSquare, createBuildingBlocks, createColorCircle, createLightPlay, createConstellations } from './bauhaus-oficinas.js';
+import { createTriadicBallet, createPointLine, createAlbersSquare, createBuildingBlocks, createColorCircle, createLightPlay } from './bauhaus-oficinas.js';
+import { createBananaGold } from './banana-gold.js';
 import { createBauhausStairs } from './escada-bauhaus.js';
 import { createPavilion, createCathedral, createTubes, createKleeGarden } from './oficinas-novas.js';
 
@@ -49,7 +50,8 @@ const SCENES = {
   // a 1ª faixa desta instalação é a INTENSIDADE (0–200%), não a velocidade
   7: { canvas: 'canvas7', make: createFestaPoster, name: 'Festa Lá em Cima · 5 de Dezembro · Fortaleza',
     speed: [0, 2, 0.05, 1], speedLabel: 'Intensidade', speedFn: 'setIntensity', speedFmt: (v) => Math.round(v * 100) + '%',
-    persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×', text: true },
+    persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×', text: true,
+    lineupKey: 'cv-festa-lineup', lineupHint: 'THALES, MARILIN (MG), BENO (RJ), TOMÉ, VICENTE DE CASTRO' },
   8: { canvas: 'canvas8', make: () => makeGroup('pt'), group: 'pt', side: 0, ...XS('Portais do Infinito ↔ Tear') },
   10: { canvas: 'canvas10', make: () => makeGroup('mp'), group: 'mp', side: 0, ...XS('Modulador ↔ Ponto e Linha (Moholy-Nagy, Kandinsky)') },
   11: { canvas: 'canvas11', make: () => makeGroup('tb'), group: 'tb', side: 0, ...XS('Ballet Triádico ↔ Blocos (Schlemmer, Alma Buscher)') },
@@ -59,7 +61,11 @@ const SCENES = {
   22: { canvas: 'canvas22', make: createTubes, ...XS('Tubos (Marcel Breuer)') },
   16: { canvas: 'canvas16', make: createColorCircle, ...XS('Círculo Cromático (Itten)') },
   23: { canvas: 'canvas23', make: createKleeGarden, ...XS('Jardim (Paul Klee)') },
-  18: { canvas: 'canvas18', make: createConstellations, ...XS('Constelações (Albers)') },
+  // sessão 16: o cartaz BANANA GOLD 03 ANOS, com o mesmo diagrama de sons da sessão 6
+  18: { canvas: 'canvas18', make: createBananaGold, name: 'Banana Gold · 03 anos · 23 de Dezembro · Trauma RJ',
+    speed: [0, 2, 0.05, 1], speedLabel: 'Intensidade', speedFn: 'setIntensity', speedFmt: (v) => Math.round(v * 100) + '%',
+    persp: [0.5, 2.5, 0.05, 1], fmt: (v) => (+v).toFixed(2) + '×', text: true,
+    lineupKey: 'cv-banana-lineup', lineupHint: 'MARY OLIVETTI, LYSIA b2b SEED SELECTOR, BENO b2b PEBO, PERPETTUO b2b BERANGER' },
 };
 // todo canvas de cena, inclusive o do segundo mundo das junções (escondidos quando a sessão não é deles)
 const CANVASES = [...new Set([...Object.values(SCENES).map((s) => s.canvas), ...Object.values(GROUPS).map((g) => g.b[0])])];
@@ -217,9 +223,9 @@ if (ctlPersp) ctlPersp.addEventListener('input', () => {
   try { localStorage.setItem(key(proj, 'persp'), ctlPersp.value); } catch { /* idem */ }
 });
 
-// ---------- a mensagem do cartaz (sessão 6): embaixo de 5 DE DEZEMBRO, guardada neste aparelho ----------
+// ---------- o lineup dos cartazes (sessões 6 e 16), guardado neste aparelho, um por cartaz ----------
 const msgIn = document.getElementById('scn-msg');
-if (msgIn) msgIn.addEventListener('input', () => { if (current && current.setMessage) { current.setMessage(msgIn.value); lsSet('cv-festa-lineup', msgIn.value); } });
+if (msgIn) msgIn.addEventListener('input', () => { if (current && current.setMessage && SCENES[proj] && SCENES[proj].lineupKey) { current.setMessage(msgIn.value); lsSet(SCENES[proj].lineupKey, msgIn.value); } });
 // ---------- sessão 6: qual acorde aparece no teclado (o da música · o do SHAPE do Cycles) ----------
 const textBtns = document.querySelectorAll('#scn-text button');
 function refreshText() {
@@ -253,7 +259,10 @@ function setProject(n, save = true) {
     current = SCENES[n].make(document.getElementById(SCENES[n].canvas));
     if (FM) FM.setScene(g ? GROUPS[g].fm[savedSide(g)] : n);
     if (SCENES[n].text && current.setText) { let tx = 'auto'; try { tx = localStorage.getItem('cv-beno-text') || 'auto'; } catch { /* idem */ } current.setText(tx); }
-    if (SCENES[n].text && current.setMessage) { const m = lsGet('cv-festa-lineup', null); if (m != null) current.setMessage(m); if (msgIn) msgIn.value = current.getMessage(); }
+    if (SCENES[n].text && current.setMessage) {
+      const m = lsGet(SCENES[n].lineupKey, null); if (m != null) current.setMessage(m);
+      if (msgIn) { msgIn.value = current.getMessage(); msgIn.placeholder = SCENES[n].lineupHint || ''; }
+    }
   }
   applyControls(n);
   tabs.forEach((b) => {

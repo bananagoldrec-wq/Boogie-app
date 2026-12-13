@@ -31,6 +31,8 @@
   const all16 = Array.from({ length: 16 }, (_, i) => i + 1);
   const PHOTOS = {
     A06: { len: 16, tracks: [[1, 5, 9, 13], [5, 8, 10, 13], all16, [1, 3, 8, 10, 11, 15, 16], [1, 3, 4, 8, 11, 14, 15], [1, 4, 8, 14]], notes: { 5: { 14: 58 } } },
+    // A16 (cartaz Banana Gold): mesma partitura da A06 até chegarem fotos dela
+    A16: { len: 16, tracks: [[1, 5, 9, 13], [5, 8, 10, 13], all16, [1, 3, 8, 10, 11, 15, 16], [1, 3, 4, 8, 11, 14, 15], [1, 4, 8, 14]], notes: { 5: { 14: 58 } } },
   };
 
   // ---------- mapas ----------
