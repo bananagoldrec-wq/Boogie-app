@@ -15,7 +15,7 @@
   /* BUILD tem que ser igual ao data-build do belaciavatta.html: suba os
      dois juntos com o ?v=. Se o HTML velho carregar o JS novo (cache),
      recarrega uma vez em vez de travar. */
-  const BUILD = "18";
+  const BUILD = "19";
   const ICON_PLAY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 4.9v14.2a.9.9 0 0 0 1.4.8l11-7.1a.9.9 0 0 0 0-1.6l-11-7.1A.9.9 0 0 0 7 4.9Z"/></svg>';
   const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
   if (document.documentElement.dataset.build !== BUILD) {
@@ -109,8 +109,6 @@
         ["qui 10/12", "Sopros — Frigideira — Cartola", "2026-12-10", "13:00", "13h00–16h00"],
         ["sex 11/12", "Voz — Chermont — Moço", "2026-12-11", "11:00", "11h00–12h30"],
         ["sex 11/12", "Voz — Chermont — Romance", "2026-12-11", "12:30", "12h30–14h00"],
-        ["sex 11/12", "Backing vocal — Beno — Nada", "2026-12-11", "14:30", "14h30–15h30"],
-        ["sex 11/12", "Backing vocal — Beno — Romance", "2026-12-11", "15:30", "15h30–16h30"],
         ["dom 13/12", "Violão — Frigideira — Uma", "2026-12-13", "10:00", "10h00–11h30"],
         ["dom 13/12", "Violão — Frigideira — Tem Jeito Não", "2026-12-13", "11:30", "11h30–13h30"],
         ["dom 13/12", "Violão e voz — Frigideira — Adeus Por Despedida", "2026-12-13", "13:30", "13h30–15h00"],
@@ -119,10 +117,11 @@
     "rm3-s2": {
       titulo: "Semana de 14/12", inicio: "2026-12-14", data: "2026-12-20",
       passos: [
-        ["seg 14/12", "Palmas — Beno — Guarnicê", "2026-12-14", "13:00", "13h00–14h30"],
-        ["seg 14/12", "Percussões — Beno — Guarnicê", "2026-12-14", "14:30", "14h30–16h00"],
+        ["seg 14/12", "Percussões — Beno — Guarnecer", "2026-12-14", "14:30", "14h30–16h00"],
         ["seg 14/12", "Teclado — Beno — Uma", "2026-12-14", "16:00", "16h00–18h30"],
         ["ter 15/12", "Edições — Dudu e Beno", "2026-12-15", "10:00", "10h00–18h30"],
+        ["ter 15/12", "Backing vocal — Beno — Nada", "2026-12-15", "14:30", "14h30–15h30", true],
+        ["ter 15/12", "Backing vocal — Beno — Romance", "2026-12-15", "15:30", "15h30–16h30", true],
         ["qua 16/12", "Edições — Dudu e Beno", "2026-12-16", "10:00", "10h00–18h30"],
         ["qui 17/12", "Edições — Dudu e Beno", "2026-12-17", "10:00", "10h00–18h30"],
         ["sex 18/12", "Edições — Bela, Dudu e Beno", "2026-12-18", "10:00", "10h00–12h30"],
@@ -135,14 +134,15 @@
       passos: [
         ["seg 21/12", "Cavaco — Frigideira — Cartola", "2026-12-21", "10:00", "10h00–13h00"],
         ["seg 21/12", "Beno: edições", "2026-12-21", "14:00", "14h00–18h00"],
-        ["ter 22/12", "Voz — Chermont — Guarnicê", "2026-12-22", "10:00", "10h00–12h00"],
+        ["ter 22/12", "Voz — Chermont — Guarnecer", "2026-12-22", "10:00", "10h00–12h00"],
+        ["ter 22/12", "Palmas — Beno — Guarnecer", "2026-12-22", "12:00", "12h00–13h30"],
         ["ter 22/12", "Beno: arquivos no Drive", "2026-12-22", "13:00", "13h00–17h30"],
         ["qua 23/12", "Edições e fechamento do ano — Bela, Dudu e Beno", "2026-12-23", "10:00", "10h00–17h00"],
       ],
     },
   };
   Object.entries(SEED_MILESTONES).forEach(([id, m], i) => {
-    m.passos = (m.passos || []).map(([g, t, dia, hora, h], k) => ({ id: `${id}-${k + 1}`, g, t, dia: dia || "", hora: hora || "", h: h || "", feito: false }));
+    m.passos = (m.passos || []).map(([g, t, dia, hora, h, feito], k) => ({ id: `${id}-${k + 1}`, g, t, dia: dia || "", hora: hora || "", h: h || "", feito: !!feito }));
     Object.assign(m, { status: "aberto", obs: "", data: "", ordem: i + 1, ...m });
   });
   // marcos de versões anteriores (genéricos e o cronograma V1 de 7
