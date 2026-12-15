@@ -15,7 +15,7 @@
   /* BUILD tem que ser igual ao data-build do belaciavatta.html: suba os
      dois juntos com o ?v=. Se o HTML velho carregar o JS novo (cache),
      recarrega uma vez em vez de travar. */
-  const BUILD = "20";
+  const BUILD = "21";
   const ICON_PLAY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 4.9v14.2a.9.9 0 0 0 1.4.8l11-7.1a.9.9 0 0 0 0-1.6l-11-7.1A.9.9 0 0 0 7 4.9Z"/></svg>';
   const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
   if (document.documentElement.dataset.build !== BUILD) {
@@ -117,9 +117,9 @@
     "rm3-s2": {
       titulo: "Semana de 14/12", inicio: "2026-12-14", data: "2026-12-20",
       passos: [
-        ["seg 14/12", "Percussões — Beno — Guarnice", "2026-12-14", "14:30", "14h30–16h00"],
         ["seg 14/12", "Teclado — Beno — Uma", "2026-12-14", "16:00", "16h00–18h30"],
         ["ter 15/12", "Edições — Dudu e Beno", "2026-12-15", "10:00", "10h00–18h30"],
+        ["ter 15/12", "Voz — Chermont — Romance", "2026-12-15", "12:30", "12h30–14h00", true],
         ["ter 15/12", "Backing vocal — Beno — Nada", "2026-12-15", "14:30", "14h30–15h30", true],
         ["ter 15/12", "Backing vocal — Beno — Romance", "2026-12-15", "15:30", "15h30–16h30", true],
         ["qua 16/12", "Edições — Dudu e Beno", "2026-12-16", "10:00", "10h00–18h30"],
@@ -136,6 +136,7 @@
         ["seg 21/12", "Beno: edições", "2026-12-21", "14:00", "14h00–18h00"],
         ["ter 22/12", "Voz — Chermont — Guarnice", "2026-12-22", "10:00", "10h00–12h00"],
         ["ter 22/12", "Palmas — Beno — Guarnice", "2026-12-22", "12:00", "12h00–13h30"],
+        ["ter 22/12", "Percussões — Beno — Guarnice", "2026-12-22", "13:30", "13h30–15h00"],
         ["ter 22/12", "Beno: arquivos no Drive", "2026-12-22", "13:00", "13h00–17h30"],
         ["qua 23/12", "Edições e fechamento do ano — Bela, Dudu e Beno", "2026-12-23", "10:00", "10h00–17h00"],
       ],
