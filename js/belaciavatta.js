@@ -15,7 +15,7 @@
   /* BUILD tem que ser igual ao data-build do belaciavatta.html: suba os
      dois juntos com o ?v=. Se o HTML velho carregar o JS novo (cache),
      recarrega uma vez em vez de travar. */
-  const BUILD = "22";
+  const BUILD = "23";
   const ICON_PLAY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 4.9v14.2a.9.9 0 0 0 1.4.8l11-7.1a.9.9 0 0 0 0-1.6l-11-7.1A.9.9 0 0 0 7 4.9Z"/></svg>';
   const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
   if (document.documentElement.dataset.build !== BUILD) {
@@ -180,17 +180,26 @@
     },
   }]));
 
+  /* Repertório do álbum, na ordem combinada. Cada música guarda o que
+     falta pra finalizar (itens marcáveis) e anotações livres. */
+  const SEED_REP = Object.fromEntries([
+    "Guarnice", "Ponto de Partida", "Adeus Por Despedida", "Uma", "Nada", "Romance",
+    "Amor Uma Vez Que Parte", "Quem Para Repara", "Moço", "Preciso Ir", "Tem Jeito Não",
+  ].map((titulo, i) => [`rep-${String(i + 1).padStart(2, "0")}`, { titulo, ordem: i + 1, falta: [], notas: "" }]));
+  const REP_OPEN_KEY = "bc_rep_open_v1";
+
   /* ── estado ────────────────────────────────────────────── */
   const today = new Date();
   const todayKey = keyFromDate(today);
   let view = { year: today.getFullYear(), month: today.getMonth() + 1 };
-  const COLS = ["tracks", "events", "milestones"];
-  const emptyCols = () => ({ tracks: {}, events: {}, milestones: {} });
+  const COLS = ["tracks", "events", "milestones", "rep"];
+  const emptyCols = () => ({ tracks: {}, events: {}, milestones: {}, rep: {} });
   let stored = emptyCols();
   let pending = emptyCols();
   let tracks = {};
   let events = {};
   let milestones = {};
+  let rep = {};
   let currentTab = "";
   let todoFilter = "abertos";
   let activeDayKey = null;
@@ -222,6 +231,13 @@
       else ms[id] = { ...(ms[id] || {}), ...m };
     });
     milestones = ms;
+    const rp = {};
+    Object.entries(SEED_REP).forEach(([id, r]) => { rp[id] = { ...r }; });
+    Object.entries(stored.rep || {}).forEach(([id, r]) => {
+      if (!r || r.deleted) delete rp[id];
+      else rp[id] = { ...(rp[id] || {}), ...r };
+    });
+    rep = rp;
   }
 
   /* ── armazenamento: nuvem com reserva no aparelho ───────── */
@@ -520,6 +536,7 @@
     safe("upcoming", renderUpcoming);
     safe("roadmap", renderRoadmap);
     safe("todo", renderTodo);
+    safe("repertorio", renderRep);
     safe("day", () => { if (!dayPanel.hidden && activeDayKey) renderDayItems(); });
     safe("sync", renderSync);
     safe("player", syncPlayerBar);
@@ -1799,6 +1816,150 @@
     renderTodo();
   }));
 
+  /* ══ REPERTÓRIO ════════════════════════════════════════ */
+  const repList = document.getElementById("rep-list");
+  let repOpen = new Set();
+  try { repOpen = new Set(JSON.parse(localStorage.getItem(REP_OPEN_KEY) || "[]")); } catch (err) {}
+  function saveRepOpen() {
+    try { localStorage.setItem(REP_OPEN_KEY, JSON.stringify([...repOpen])); } catch (err) {}
+  }
+  function repOrder() {
+    return Object.entries(rep).sort(([, a], [, b]) => (a.ordem || 0) - (b.ordem || 0));
+  }
+  function faltaOf(r) { return Array.isArray(r.falta) ? r.falta : []; }
+  async function saveRep(id, patch, okMsg) {
+    if (!rep[id]) return;
+    await write({ rep: { [id]: { ...rep[id], ...patch, atualizado: Date.now() } } });
+    if (okMsg) showToast(okMsg);
+  }
+
+  function renderRep() {
+    const list = repOrder();
+    const totalAbertos = list.reduce((n, [, r]) => n + faltaOf(r).filter((x) => !x.feito).length, 0);
+    document.getElementById("rep-sub").textContent = `${list.length} músicas · ${totalAbertos} pendência${totalAbertos === 1 ? "" : "s"}`;
+    repList.innerHTML = list.map(([id, r], i) => {
+      const falta = faltaOf(r);
+      const abertos = falta.filter((x) => !x.feito).length;
+      const done = falta.length - abertos;
+      const open = repOpen.has(id);
+      const pct = falta.length ? Math.round((done / falta.length) * 100) : 0;
+      const resumo = falta.length ? (abertos ? `falta ${abertos}` : "tudo certo ✓") : (r.notas ? "com anotações" : "");
+      return `<section class="tgroup rep${open ? " is-open" : ""}" data-id="${esc(id)}">
+        <div class="tgroup-bar" data-act="toggle" role="button" tabindex="0" aria-expanded="${open}">
+          <span class="chevron" aria-hidden="true">▾</span>
+          <span class="rep-num">${i + 1}</span>
+          <span class="tgroup-name">${esc(r.titulo)}</span>
+          <span class="tgroup-count${falta.length && !abertos ? " is-full" : ""}">${esc(resumo)}</span>
+        </div>
+        <div class="tgroup-progress"><span style="width:${pct}%"></span></div>
+        <div class="tgroup-body">
+          <div class="ms-group">O que falta pra finalizar</div>
+          ${falta.map((x) => `<div class="todo${x.feito ? " is-done" : ""}" data-item="${esc(x.id)}">
+            <input type="checkbox" data-act="check" ${x.feito ? "checked" : ""} aria-label="Feito" />
+            <input class="todo-text" type="text" data-act="edit" value="${esc(x.t)}" aria-label="Item" />
+            <button class="mini danger" type="button" data-act="del" aria-label="Apagar item">×</button>
+          </div>`).join("") || `<div class="hint" style="margin:4px 0">Nada anotado ainda.</div>`}
+          <div class="todo-add">
+            <input type="text" data-act="new" placeholder="Ex.: regravar voz do refrão, mandar pra mix…" autocomplete="off" aria-label="Novo item" />
+            <button class="btn btn-primary btn-small" type="button" data-act="add">+</button>
+          </div>
+          <div class="ms-group">Anotações</div>
+          <textarea class="notes-field" data-act="notas" rows="3" placeholder="Tom, BPM, quem toca, referências, ideias…">${esc(r.notas || "")}</textarea>
+          <div class="tgroup-foot">
+            <button class="link-btn" type="button" data-act="rename">renomear</button>
+            <span>
+              <button class="mini" type="button" data-act="up" ${i === 0 ? "disabled" : ""} aria-label="Subir">↑</button>
+              <button class="mini" type="button" data-act="down" ${i === list.length - 1 ? "disabled" : ""} aria-label="Descer">↓</button>
+              <button class="mini danger" type="button" data-act="remove" aria-label="Tirar do repertório">tirar</button>
+            </span>
+          </div>
+        </div>
+      </section>`;
+    }).join("") || `<div class="empty">Nenhuma música no repertório.</div>`;
+  }
+
+  function addRepItem(id, input) {
+    const t = input.value.trim();
+    if (!t || !rep[id]) { input.focus(); return; }
+    input.value = "";
+    input.blur();
+    saveRep(id, { falta: [...faltaOf(rep[id]), { id: newId("f"), t, feito: false }] });
+    setTimeout(() => {
+      const again = repList.querySelector(`[data-id="${CSS.escape(id)}"] [data-act="new"]`);
+      if (again) again.focus();
+    }, 30);
+  }
+  async function moveRep(id, dir) {
+    const ids = repOrder().map(([rid]) => rid);
+    const i = ids.indexOf(id), j = i + dir;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    const changes = {};
+    ids.forEach((rid, k) => { if ((rep[rid].ordem || 0) !== k + 1) changes[rid] = { ...rep[rid], ordem: k + 1, atualizado: Date.now() }; });
+    await write({ rep: changes });
+  }
+
+  repList.addEventListener("click", (e) => {
+    const g = e.target.closest(".rep[data-id]");
+    const act = e.target.closest("[data-act]");
+    if (!g || !act) return;
+    const id = g.dataset.id;
+    const a = act.dataset.act;
+    if (a === "toggle") {
+      if (repOpen.has(id)) repOpen.delete(id); else repOpen.add(id);
+      saveRepOpen();
+      g.classList.toggle("is-open");
+      act.setAttribute("aria-expanded", g.classList.contains("is-open"));
+    } else if (a === "add") addRepItem(id, g.querySelector('[data-act="new"]'));
+    else if (a === "del") {
+      const iid = e.target.closest("[data-item]").dataset.item;
+      saveRep(id, { falta: faltaOf(rep[id]).filter((x) => x.id !== iid) });
+    } else if (a === "up") moveRep(id, -1);
+    else if (a === "down") moveRep(id, 1);
+    else if (a === "rename") {
+      const nome = window.prompt("Nome da música", rep[id].titulo);
+      if (nome && nome.trim()) saveRep(id, { titulo: nome.trim() });
+    } else if (a === "remove") {
+      if (!window.confirm(`Tirar "${rep[id].titulo}" do repertório? As anotações dela somem.`)) return;
+      write({ rep: { [id]: SEED_REP[id] ? { deleted: true } : null } }).then(() => showToast("Tirada do repertório."));
+    }
+  });
+  repList.addEventListener("keydown", (e) => {
+    const g = e.target.closest(".rep[data-id]");
+    if (!g) return;
+    if (e.key === "Enter" && e.target.dataset.act === "new") addRepItem(g.dataset.id, e.target);
+    else if (e.key === "Enter" && e.target.dataset.act === "edit") e.target.blur();
+    else if ((e.key === "Enter" || e.key === " ") && e.target.dataset.act === "toggle") { e.preventDefault(); e.target.click(); }
+  });
+  repList.addEventListener("change", (e) => {
+    const g = e.target.closest(".rep[data-id]");
+    if (!g || !rep[g.dataset.id]) return;
+    const id = g.dataset.id;
+    const a = e.target.dataset.act;
+    if (a === "check") {
+      const iid = e.target.closest("[data-item]").dataset.item;
+      saveRep(id, { falta: faltaOf(rep[id]).map((x) => (x.id === iid ? { ...x, feito: e.target.checked } : x)) });
+    } else if (a === "edit") {
+      const iid = e.target.closest("[data-item]").dataset.item;
+      const v = e.target.value.trim();
+      if (!v) { e.target.value = (faltaOf(rep[id]).find((x) => x.id === iid) || {}).t || ""; return; }
+      saveRep(id, { falta: faltaOf(rep[id]).map((x) => (x.id === iid ? { ...x, t: v } : x)) });
+    } else if (a === "notas") {
+      saveRep(id, { notas: e.target.value.trim() });
+    }
+  });
+  async function addRepSong() {
+    const input = document.getElementById("rep-new");
+    const titulo = input.value.trim();
+    if (!titulo) { input.focus(); return; }
+    const ordem = Object.values(rep).reduce((mx, r) => Math.max(mx, r.ordem || 0), 0) + 1;
+    input.value = "";
+    await write({ rep: { [newId("rep")]: { titulo, ordem, falta: [], notas: "", atualizado: Date.now() } } });
+    showToast("Música adicionada ao repertório.");
+  }
+  document.getElementById("rep-add").addEventListener("click", addRepSong);
+  document.getElementById("rep-new").addEventListener("keydown", (e) => { if (e.key === "Enter") addRepSong(); });
+
   /* ── login ─────────────────────────────────────────────── */
   const loginGate = document.getElementById("login-gate");
   const loginForm = document.getElementById("login-form");
@@ -1849,7 +2010,7 @@
 
   /* ── início ────────────────────────────────────────────── */
   const hashTab = location.hash.replace("#", "");
-  setTab(["demos", "calendario", "roadmap", "todo"].includes(hashTab) ? hashTab : "");
+  setTab(["demos", "calendario", "roadmap", "todo", "repertorio"].includes(hashTab) ? hashTab : "");
   if (isUnlocked()) startApp();
   else {
     loginGate.hidden = false;

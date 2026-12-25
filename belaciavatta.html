@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-build="22">
+<html lang="pt-BR" data-build="23">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Reenie+Beanie&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Mrs+Saint+Delafield&family=Archivo:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/belaciavatta.css?v=13" />
+  <link rel="stylesheet" href="css/belaciavatta.css?v=14" />
 </head>
 <body>
 
@@ -47,6 +47,7 @@
     <button class="tab" type="button" data-tab="calendario" role="tab"><span class="tab-ico">▦</span>Calendário</button>
     <button class="tab" type="button" data-tab="roadmap" role="tab"><span class="tab-ico">➝</span>Road map</button>
     <button class="tab" type="button" data-tab="todo" role="tab"><span class="tab-ico">✓</span>To-do</button>
+    <button class="tab" type="button" data-tab="repertorio" role="tab"><span class="tab-ico">♫</span>Repertório</button>
   </nav>
   <button id="logout-btn" class="home-logout link-btn" type="button">sair</button>
 
@@ -109,6 +110,16 @@
       <button type="button" class="seg-btn" data-filter="todos">Tudo</button>
     </div>
     <div id="todo-list" class="track-groups"></div>
+  </main>
+
+  <!-- Repertório: o que falta pra finalizar cada música -->
+  <main id="view-repertorio" class="view" hidden>
+    <h3 class="sub-title rm-head">Repertório <span id="rep-sub"></span></h3>
+    <div id="rep-list" class="track-groups"></div>
+    <div class="add-row" style="margin-top:16px">
+      <input id="rep-new" type="text" placeholder="Adicionar música ao repertório" autocomplete="off" aria-label="Nova música" />
+      <button id="rep-add" class="btn btn-primary" type="button">Adicionar</button>
+    </div>
   </main>
 
   <div id="backdrop" class="panel-backdrop" hidden></div>
@@ -275,6 +286,6 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <script src="js/belaciavatta.js?v=22"></script>
+  <script src="js/belaciavatta.js?v=23"></script>
 </body>
 </html>

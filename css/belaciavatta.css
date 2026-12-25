@@ -578,3 +578,15 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .todo.drop-before { box-shadow: inset 0 2px 0 var(--terracota); }
 .todo.drop-after { box-shadow: inset 0 -2px 0 var(--terracota); }
 .ms.drop-into > .ms-bar { background: var(--soft); border-radius: 8px; }
+
+/* aba Repertório */
+.rep-num { font-family: var(--hand); font-size: 1.35rem; color: var(--ink-dim); width: 1.3em; text-align: right; flex: none; line-height: 1; }
+.rep .tgroup-name { font-family: var(--serif); font-weight: 600; font-size: 1.15rem; }
+.tgroup-count.is-full { color: var(--ok); }
+.rep .tgroup-foot span { display: inline-flex; gap: 2px; }
+/* 5 abas: no celular a barra rola de lado */
+@media (max-width: 560px) {
+  body:not(.is-home) .tabs { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  body:not(.is-home) .tabs::-webkit-scrollbar { display: none; }
+  body:not(.is-home) .tab { flex: 0 0 auto; padding: 8px 12px; }
+}
