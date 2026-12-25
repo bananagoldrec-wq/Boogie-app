@@ -590,3 +590,12 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   body:not(.is-home) .tabs::-webkit-scrollbar { display: none; }
   body:not(.is-home) .tab { flex: 0 0 auto; padding: 8px 12px; }
 }
+
+/* arrastar nas listas de Demos e Repertório */
+.demo .drag-handle { margin-left: -8px; margin-right: -8px; }
+.tgroup-bar .drag-handle { margin-left: -6px; margin-right: -6px; }
+.demo.is-dragging, .tgroup.is-dragging { opacity: 0.3; }
+.demo.drop-before, .tgroup.drop-before { box-shadow: inset 0 2px 0 var(--terracota); }
+.demo.drop-after, .tgroup.drop-after { box-shadow: inset 0 -2px 0 var(--terracota); }
+.drag-ghost.demo, .drag-ghost.tgroup { list-style: none; }
+.drag-ghost .tgroup-body, .drag-ghost .demo-tools { display: none !important; }
