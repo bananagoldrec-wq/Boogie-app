@@ -15,7 +15,7 @@
   /* BUILD tem que ser igual ao data-build do belaciavatta.html: suba os
      dois juntos com o ?v=. Se o HTML velho carregar o JS novo (cache),
      recarrega uma vez em vez de travar. */
-  const BUILD = "25";
+  const BUILD = "26";
   const ICON_PLAY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 4.9v14.2a.9.9 0 0 0 1.4.8l11-7.1a.9.9 0 0 0 0-1.6l-11-7.1A.9.9 0 0 0 7 4.9Z"/></svg>';
   const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
   if (document.documentElement.dataset.build !== BUILD) {
@@ -538,7 +538,7 @@
   function renderAll(force) {
     rebuild();
     if (!force && typing()) { renderDeferred = true; return; }
-    if (rmDrag || sortDrag) { renderDeferred = true; return; }
+    if (rmDrag) { renderDeferred = true; return; }
     safe("hero", renderHero);
     safe("demos", renderDemos);
     safe("calendar", renderCalendar);
@@ -587,75 +587,20 @@
   document.getElementById("back-btn").addEventListener("click", () => setTab(""));
   document.getElementById("home-btn").addEventListener("click", () => setTab(""));
 
-  /* ── arrastar pra mudar a ordem (Demos e Repertório) ──────
-     Pela alça ⋮⋮, com dedo ou mouse. A linha terracota mostra se cai
-     antes ou depois; ao soltar, onDrop(ids na nova ordem). */
-  let sortDrag = null;
-  function makeSortable(listEl, itemSel, onDrop) {
-    function clear() { listEl.querySelectorAll(".drop-before, .drop-after").forEach((el) => el.classList.remove("drop-before", "drop-after")); }
-    function frame() {
-      const d = sortDrag;
-      if (!d || d.list !== listEl) return;
-      const edge = 90;
-      if (d.y < edge) window.scrollBy(0, -Math.ceil((edge - d.y) / 6));
-      else if (d.y > window.innerHeight - edge) window.scrollBy(0, Math.ceil((d.y - (window.innerHeight - edge)) / 6));
-      d.ghost.style.transform = `translate(${d.x - d.offX}px, ${d.y - d.offY}px)`;
-      clear();
-      d.target = null;
-      const el = document.elementFromPoint(d.x, d.y);
-      const item = el && el.closest(itemSel);
-      if (item && item !== d.item && listEl.contains(item)) {
-        const r = item.getBoundingClientRect();
-        const before = d.y < r.top + r.height / 2;
-        item.classList.add(before ? "drop-before" : "drop-after");
-        d.target = { id: item.dataset.id, before };
-      }
-      d.raf = requestAnimationFrame(frame);
-    }
-    function end(apply) {
-      const d = sortDrag;
-      if (!d || d.list !== listEl) return;
-      cancelAnimationFrame(d.raf);
-      d.ghost.remove();
-      d.item.classList.remove("is-dragging");
-      document.body.classList.remove("is-dragging");
-      clear();
-      sortDrag = null;
-      if (apply && d.target) {
-        const ids = [...listEl.querySelectorAll(itemSel)].map((el) => el.dataset.id).filter((id) => id !== d.id);
-        let at = ids.indexOf(d.target.id);
-        if (!d.target.before) at += 1;
-        ids.splice(at, 0, d.id);
-        onDrop(ids);
-      } else if (renderDeferred) { renderDeferred = false; renderAll(); }
-    }
-    listEl.addEventListener("pointerdown", (e) => {
-      const h = e.target.closest("[data-sort-handle]");
-      if (!h || sortDrag || rmDrag) return;
-      const item = h.closest(itemSel);
-      if (!item || !listEl.contains(item)) return;
-      e.preventDefault();
-      const r = item.getBoundingClientRect();
-      const ghost = item.cloneNode(true);
-      ghost.classList.add("drag-ghost");
-      ghost.style.width = `${r.width}px`;
-      ghost.style.left = "0px";
-      ghost.style.top = "0px";
-      document.body.appendChild(ghost);
-      item.classList.add("is-dragging");
-      document.body.classList.add("is-dragging");
-      sortDrag = { list: listEl, item, id: item.dataset.id, ghost, x: e.clientX, y: e.clientY, offX: e.clientX - r.left, offY: e.clientY - r.top, target: null };
-      try { h.setPointerCapture(e.pointerId); } catch (err) {}
-      sortDrag.raf = requestAnimationFrame(frame);
-    });
-    window.addEventListener("pointermove", (e) => {
-      if (!sortDrag || sortDrag.list !== listEl) return;
-      e.preventDefault();
-      sortDrag.x = e.clientX;
-      sortDrag.y = e.clientY;
-    }, { passive: false });
-    window.addEventListener("pointerup", () => end(true));
-    window.addEventListener("pointercancel", () => end(false));
+  /* ── mudar a ordem digitando o número (Demos e Repertório) ──
+     O número de cada música é um campo: digita a posição nova e a
+     música vai pra lá; as outras andam uma casa. */
+  function posInput(i, n) {
+    return `<input class="pos-input" type="number" inputmode="numeric" min="1" max="${n}" value="${i + 1}" data-act="pos" aria-label="Posição (digite pra mudar)" title="Digite a posição nova" />`;
+  }
+  function reorderTo(ids, id, pos) {
+    const rest = ids.filter((x) => x !== id);
+    const at = Math.max(0, Math.min(rest.length, (parseInt(pos, 10) || 1) - 1));
+    rest.splice(at, 0, id);
+    return rest;
+  }
+  function onPosKey(e) {
+    if (e.target.dataset.act === "pos" && e.key === "Enter") { e.preventDefault(); e.target.blur(); }
   }
 
   /* ══ DEMOS ═════════════════════════════════════════════ */
@@ -692,8 +637,7 @@
       const todos = todosOf(t);
       const open = todos.filter((x) => !x.feito).length;
       return `<li class="demo${player.id === id ? " is-playing" : ""}${openTools.has(id) ? " show-tools" : ""}" data-id="${esc(id)}">
-        <span class="drag-handle" data-act="drag" data-sort-handle aria-label="Arrastar" title="Arrastar pra mudar a ordem">⋮⋮</span>
-        <span class="demo-num">${i + 1}</span>
+        ${posInput(i, list.length)}
         <button class="play-btn" type="button" data-act="play" ${can || (t.audio && t.audio.local) ? "" : "disabled"} aria-label="${playing ? "Pausar" : "Tocar"}">${playing ? ICON_PAUSE : ICON_PLAY}</button>
         <div class="demo-main">
           <input class="demo-title" type="text" value="${esc(t.titulo)}" data-act="rename" aria-label="Nome da faixa" />
@@ -778,11 +722,16 @@
     uploadTarget = null;
   });
 
-  makeSortable(demoList, ".demo[data-id]", (ids) => {
+  demoList.addEventListener("change", (e) => {
+    if (e.target.dataset.act !== "pos") return;
+    const id = e.target.closest("[data-id]").dataset.id;
+    const ids = reorderTo(albumOrder().map(([tid]) => tid), id, e.target.value);
     const changes = {};
-    ids.forEach((tid, k) => { if (tracks[tid] && (tracks[tid].ordem || 0) !== k + 1) changes[tid] = trackDoc(tid, { ordem: k + 1 }); });
-    if (Object.keys(changes).length) write({ tracks: changes });
+    ids.forEach((tid, k) => { if ((tracks[tid].ordem || 0) !== k + 1) changes[tid] = trackDoc(tid, { ordem: k + 1 }); });
+    if (Object.keys(changes).length) write({ tracks: changes }).then(() => showToast(`${tracks[id].titulo} → ${ids.indexOf(id) + 1}º`));
+    else renderDemos();
   });
+  demoList.addEventListener("keydown", onPosKey);
 
   demoList.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-act]");
@@ -1934,8 +1883,7 @@
       return `<section class="tgroup rep${open ? " is-open" : ""}" data-id="${esc(id)}">
         <div class="tgroup-bar" data-act="toggle" role="button" tabindex="0" aria-expanded="${open}">
           <span class="chevron" aria-hidden="true">▾</span>
-          <span class="drag-handle" data-act="drag" data-sort-handle aria-label="Arrastar" title="Arrastar pra mudar a ordem">⋮⋮</span>
-          <span class="rep-num">${i + 1}</span>
+          ${posInput(i, list.length)}
           <span class="tgroup-name">${esc(r.titulo)}</span>
           <span class="tgroup-count${falta.length && !abertos ? " is-full" : ""}">${esc(resumo)}</span>
         </div>
@@ -1987,11 +1935,16 @@
     await write({ rep: changes });
   }
 
-  makeSortable(repList, ".rep[data-id]", (ids) => {
+  repList.addEventListener("change", (e) => {
+    if (e.target.dataset.act !== "pos") return;
+    const id = e.target.closest(".rep[data-id]").dataset.id;
+    const ids = reorderTo(repOrder().map(([rid]) => rid), id, e.target.value);
     const changes = {};
-    ids.forEach((rid, k) => { if (rep[rid] && (rep[rid].ordem || 0) !== k + 1) changes[rid] = { ...rep[rid], ordem: k + 1, atualizado: Date.now() }; });
-    if (Object.keys(changes).length) write({ rep: changes });
+    ids.forEach((rid, k) => { if ((rep[rid].ordem || 0) !== k + 1) changes[rid] = { ...rep[rid], ordem: k + 1, atualizado: Date.now() }; });
+    if (Object.keys(changes).length) write({ rep: changes }).then(() => showToast(`${rep[id].titulo} → ${ids.indexOf(id) + 1}º`));
+    else renderRep();
   });
+  repList.addEventListener("keydown", onPosKey);
 
   repList.addEventListener("click", (e) => {
     const g = e.target.closest(".rep[data-id]");

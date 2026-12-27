@@ -602,3 +602,14 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 
 /* link da pasta oficial das demos */
 .folder-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 14px; font-size: 0.88rem; color: var(--terracota); text-decoration: none; border-bottom: 1px solid currentColor; padding-bottom: 1px; }
+
+/* posição digitável (Demos e Repertório) */
+.pos-input {
+  flex: none; width: 38px; padding: 2px 0; text-align: center;
+  font-family: var(--hand); font-size: 1.3rem; line-height: 1.1; color: var(--ink);
+  background: transparent; border: 1px dashed var(--hair); border-radius: 8px;
+  -moz-appearance: textfield; appearance: textfield;
+}
+.pos-input::-webkit-outer-spin-button, .pos-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.pos-input:focus { border: 1px solid var(--terracota); background: var(--card); outline: none; }
+.demo.is-playing .pos-input { color: var(--terracota); }
