@@ -15,7 +15,7 @@
   /* BUILD tem que ser igual ao data-build do belaciavatta.html: suba os
      dois juntos com o ?v=. Se o HTML velho carregar o JS novo (cache),
      recarrega uma vez em vez de travar. */
-  const BUILD = "24";
+  const BUILD = "25";
   const ICON_PLAY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7 4.9v14.2a.9.9 0 0 0 1.4.8l11-7.1a.9.9 0 0 0 0-1.6l-11-7.1A.9.9 0 0 0 7 4.9Z"/></svg>';
   const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>';
   if (document.documentElement.dataset.build !== BUILD) {
@@ -160,21 +160,28 @@
      tocar aqui, os arquivos precisam estar em "Qualquer pessoa com o link".
      O que a equipe edita vira um doc com o mesmo id por cima; apagar grava
      { deleted: true } pra faixa não voltar. */
-  /* Versões leves (AAC 192k, ~5 MB) geradas dos WAVs da pasta BOUNCES e
-     servidas junto com o app — tocam na hora no celular. O ↗ abre o WAV
-     original no Drive. [id, título, arquivo em audio/belaciavatta/, id
-     do WAV no Drive, nome do WAV, tamanho da versão leve]. */
+  /* Demos: os bounces da pasta oficial no Google Drive (DEMOS_FOLDER), na
+     ordem do repertório. Cada um em versão leve (AAC 192k, ~5 MB) servida
+     junto com o app — toca na hora no celular; o ↗ abre o WAV no Drive.
+     [id, título, arquivo em audio/belaciavatta/2612/, id do WAV no Drive,
+     nome do WAV, tamanho da versão leve]. A ordem pode ser mudada no app
+     (arrastando) e fica salva na nuvem por cima desta. */
+  const DEMOS_FOLDER = "https://drive.google.com/drive/folders/1LMmr416ktsMHmQD1AK-cDilvwiMybh6H";
   const SEED_TRACKS = Object.fromEntries([
-    ["seed-moco", "Moço", "moco", "1LN0Jn5NlyoOeb8DqJMAao6jKLQL_FLBy", "MOCO BELLA CIAVATA - bg 175 .wav", 5434918],
-    ["seed-ponto", "Ponto de Partida", "ponto", "1c1mOBhzzvHTLDflIOx5XQCKE_QXsJTXg", "ponto de partida.wav", 4729425],
-    ["seed-ponto-coro", "Ponto de Partida (coro)", "ponto-coro", "1qZp6a6LES3kZU_R5gsxrX1cuYxAxLGQU", "ponto de partida coro 122.wav", 1149336],
-    ["seed-nada", "Nada (versão final sem voz)", "nada", "1Wpo1cNxWalSJn-FuiUaR_U5eI16aT3vT", "nada v2 VERSAO FINAL sem voz.wav", 4717008],
-    ["seed-nada-v2", "Nada (versão final sem voz v2)", "nada-v2", "1bYRGfdhrXJBzwRBAfh-6unr9F3-7744G", "nada v2 VERSAO FINAL sem voz v2.wav", 4713688],
-    ["seed-romance", "Romance (sem vocal)", "romance", "1jEeFQNPjJBqr1O7aMsKtndPxNwk_3xKu", "Bela Ciavatta - romance  sem vocal.wav", 5466258],
+    ["s2-guarnice", "Guarnice", "guarnice", "14GZmx-6AAyOeliNwA0H5cjrJRcL94yeI", "Bela Ciavatta - Guarnice v2.wav", 1881900],
+    ["s2-ponto-de-partida", "Ponto de Partida", "ponto-de-partida", "1LUH193xuDBsCfTGMYZTCy7xWqJB7Ah_G", "Bela Ciavatta - Ponto de Partida.wav", 4774877],
+    ["s2-adeus-por-despedida", "Adeus Por Despedida", "adeus-por-despedida", "1ibthkKXtc3V9KiHrJZTIJWezy_UDgFsy", "Bela Ciavatta - Adeus por despedida v2 .wav", 7164262],
+    ["s2-uma", "Uma", "uma", "1ant9J1QZzIR9GdyNJ5fvBVa0jAPT_aWo", "Bela Ciavatta - Uma .wav", 4414690],
+    ["s2-nada", "Nada", "nada", "1xASwe6UC_yCIn_VGiObHnYP_3eEMt7ur", "Bela Ciavatta - Nada .wav", 4782080],
+    ["s2-romance", "Romance", "romance", "1k2tgxtky9anM3z9swZ075g3xG_kJt2MS", "Bela Ciavatta - Romance v3.wav", 5541942],
+    ["s2-amor-uma-vez-que-parte", "Amor Uma Vez Que Parte", "amor-uma-vez-que-parte", "1L9jLUTj2SBUKRXa9JRh_trgi72XLthMV", "Bela Ciavatta - Amor uma vez que parte .wav", 4286609],
+    ["s2-moco", "Moço", "moco", "1Eb6TmNDlMfKXkYcM_VK82XsGln0yiZ-I", "Bela Ciavatta - Moco v2.0.wav", 5683643],
+    ["s2-preciso-me-encontrar", "Preciso Me Encontrar", "preciso-me-encontrar", "1kfZ10UMeewQjp5yWdztHDibM01ETtXi8", "Bela Ciavatta - Preciso me Encontrar.wav", 3436176],
+    ["s2-tem-jeito-nao", "Tem Jeito Não", "tem-jeito-nao", "1TV8zOAVDxRGFxqZvE-KE7wK9Xm1qgKZp", "Bela Ciavatta - TJN V2.wav", 4951716],
   ].map(([id, titulo, arq, fid, nome, tamanho], i) => [id, {
     titulo, ordem: i + 1, etapa: "demo", todos: [], notas: "",
     audio: {
-      url: `audio/belaciavatta/${arq}.m4a`,
+      url: `audio/belaciavatta/2612/${arq}.m4a`,
       link: `https://drive.google.com/file/d/${fid}/view`,
       nome, tamanho, origem: "app", fid,
     },
@@ -212,6 +219,8 @@
     const tr = {};
     Object.entries(SEED_TRACKS).forEach(([id, t]) => { tr[id] = { ...t }; });
     Object.entries(stored.tracks).forEach(([id, t]) => {
+      // bounces da primeira leva (nov/25): saíram da pasta, não voltam
+      if (id.startsWith("seed-")) return;
       if (!t || t.deleted) { delete tr[id]; return; }
       const merged = { ...(tr[id] || {}), ...t };
       // faixa da base editada antes das versões leves: o áudio gravado
